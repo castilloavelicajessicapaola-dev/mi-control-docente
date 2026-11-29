@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G378 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G380 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -123,6 +123,10 @@
       .app-shell, main { background:#fff !important; max-width:none !important; padding:0 !important; }
       #reports-view { display:block !important; }
       #report-print-area { border:none !important; padding:0 !important; }
+      #report-group-scroll, #report-student-section .overflow-x-auto { overflow:visible !important; }
+      #report-group-scroll :is(th, td) { padding:3px; overflow-wrap:anywhere; }
+      #report-print-area thead { display:table-header-group; }
+      #report-print-area tr, #report-student-section section[aria-labelledby="report-student-participation-title"] { break-inside:avoid; }
       table { font-size:11px; width:100%; border-collapse:collapse; }
       th, td { border:1px solid #ccc; padding:6px; }
     }
@@ -2282,7 +2286,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               <button type="button" class="rounded-xl px-4 py-2.5 font-bold text-sm border border-[#145b4b] text-[#145b4b]" onclick="exportCurrentReportCSV()">
                 <i data-lucide="file-spreadsheet" class="w-4 h-4 inline"></i> Exportar CSV
               </button>
-              <button type="button" class="rounded-xl px-4 py-2.5 font-bold text-sm bg-[#145b4b] text-white flex items-center gap-2" onclick="window.print()">
+              <button type="button" class="rounded-xl px-4 py-2.5 font-bold text-sm bg-[#145b4b] text-white flex items-center gap-2" onclick="printCurrentAcademicReport()">
                 <i data-lucide="printer" class="w-4 h-4"></i> Imprimir / PDF
               </button>
             </div>
@@ -2400,7 +2404,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               </div>
             </div>
 
-            <section id="g120-academic-charts" class="g118-report g120-charts" hidden></section><section id="g118-academic-report" class="g118-report" hidden></section><div id="report-group-section" class="hidden">
+            <section id="g120-academic-charts" class="g118-report g120-charts" hidden></section><section id="g118-academic-report" class="g118-report no-print" hidden></section><div id="report-group-section" class="hidden">
               <h3 class="font-bold text-lg mb-3">Concentrado de calificaciones</h3>
               <div class="no-print mb-3">
                 <div class="grid gap-2 sm:grid-cols-2 max-w-2xl">
@@ -14159,7 +14163,7 @@ function renderSchedule() {
     function printGroupReportMatches() {
       if (document.getElementById('report-type-select')?.value !== 'GROUP') return;
       applyGroupReportStudentSearch();
-      if (document.getElementById('report-group-print-matches').disabled) return;
+      if (document.getElementById('report-group-print-matches').disabled || !g379CanPrintAcademicReport()) return;
       const table = document.getElementById('report-group-tbody').closest('table').cloneNode(true);
       table.querySelectorAll('.report-student-no-match, .no-print, [data-report-delivery][hidden]').forEach(node => node.remove());
       const count = table.tBodies[0].rows.length;
@@ -18012,7 +18016,19 @@ function g118Rows(groupId,studentId='',from='',to=''){
 }
 function g118Panel(hostId,groupId,studentId=''){
  const host=document.getElementById(hostId);if(!host)return;
- if(host.dataset.group!==groupId||host.dataset.student!==studentId){host.dataset.group=groupId;host.dataset.student=studentId;host.innerHTML='<div class="g118-toolbar no-print"><label>Desde <input type="date" data-from></label><label>Hasta <input type="date" data-to></label><button type="button" data-export>Descargar participaciones CSV</button></div><p data-caption></p><div class="g118-scroll"><table><thead><tr><th>Alumno</th><th>Individuales</th><th>En equipo</th><th>Total</th></tr></thead><tbody></tbody></table></div>';host.querySelectorAll('input').forEach(e=>e.onchange=()=>g118Panel(hostId,groupId,studentId));host.querySelector('[data-export]').onclick=()=>g118Export(hostId);}
+ if(host.dataset.group!==groupId||host.dataset.student!==studentId){
+   host.dataset.group=groupId;
+   host.dataset.student=studentId;
+   const quickDates=hostId==='g118-academic-report'
+     ? '<div class="flex flex-wrap gap-2" role="group" aria-label="Rangos rápidos de participaciones"><button type="button" data-participation-days="7">Últimos 7 días</button><button type="button" data-participation-days="30">Últimos 30 días</button><button type="button" data-participation-days="0">Todas las fechas</button></div>'
+     : '';
+   host.innerHTML='<div class="g118-toolbar no-print"><label>Desde <input type="date" data-from></label><label>Hasta <input type="date" data-to></label>'+quickDates+'<button type="button" data-export>Descargar participaciones CSV</button></div><p data-caption></p><div class="g118-scroll"><table><thead><tr><th>Alumno</th><th>Individuales</th><th>En equipo</th><th>Total</th></tr></thead><tbody></tbody></table></div>';
+   host.querySelectorAll('input').forEach(e=>e.onchange=()=>g118Panel(hostId,groupId,studentId));
+   host.querySelectorAll('[data-participation-days]').forEach(button=>{
+     button.onclick=()=>g380SetParticipationRange(hostId,Number(button.dataset.participationDays));
+   });
+   host.querySelector('[data-export]').onclick=()=>g118Export(hostId);
+ }
  const from=host.querySelector('[data-from]').value,to=host.querySelector('[data-to]').value,caption=host.querySelector('[data-caption]');
  if(from&&to&&from>to){caption.textContent='La fecha inicial debe ser anterior o igual a la final.';host.querySelector('tbody').innerHTML='';host.querySelector('[data-export]').disabled=true;return;}
  host.querySelector('[data-export]').disabled=false;const rows=g118Rows(groupId,studentId,from,to),total=rows.reduce((n,r)=>n+r.total,0);
@@ -18034,6 +18050,38 @@ renderReports=function(){
 };
 </script><script id="g119-report-tools">/* G305: searchable reports, audit detail, printable view and complete CSV. */
 function g119Context(hostId){const h=document.getElementById(hostId);return {host:h,groupId:h.dataset.group,studentId:h.dataset.student||'',from:h.querySelector('[data-from]').value,to:h.querySelector('[data-to]').value};}
+function g380SetParticipationRange(hostId,days){
+  const {host}=g119Context(hostId);
+  let from='',to='';
+  if(days){
+    const date=new Date();
+    to=dateToLocalISO(date);
+    date.setHours(12,0,0,0);
+    date.setDate(date.getDate()-(days-1));
+    from=dateToLocalISO(date);
+  }
+  host.querySelector('[data-from]').value=from;
+  host.querySelector('[data-to]').value=to;
+  g119RenderRows(hostId);
+}
+function g379CanPrintAcademicReport(){
+  const type=document.getElementById('report-type-select')?.value;
+  if(type!=='GROUP'&&type!=='STUDENT') return true;
+  const groupId=document.getElementById('report-group-select')?.value||activeGroupId;
+  const studentId=type==='STUDENT'?document.getElementById('report-student-select')?.value||'':'';
+  if(type==='STUDENT'&&!studentId){
+    showToast('Selecciona un alumno para imprimir el reporte.');
+    return false;
+  }
+  if(g376InvalidParticipationRange(g378AcademicParticipationRange(groupId,studentId))){
+    showToast('Corrige las fechas de participaciones antes de imprimir.');
+    return false;
+  }
+  return true;
+}
+function printCurrentAcademicReport(){
+  if(g379CanPrintAcademicReport()) window.print();
+}
 function g378AcademicParticipationRange(groupId,studentId){
   const host=document.getElementById('g118-academic-report');
   return host && host.dataset.group===groupId && host.dataset.student===studentId
