@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G370 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G373 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -170,28 +170,30 @@
   body[data-ui-theme="teal"]   { --brand:#0f766e; --brand-dark:#134e4a; --brand-soft:#e2f5f2; --brand-accent:#99f6e4; }
   body[data-ui-theme="custom"] { --brand:var(--custom-brand,#145b4b); --brand-dark:var(--custom-brand-dark,#0d4036); --brand-soft:var(--custom-brand-soft,#e4f0e5); --brand-accent:var(--custom-brand-accent,#d8ef87); }
 
+  body.high-contrast[data-ui-theme="custom"] { --brand:var(--custom-brand-contrast,#145b4b); --pine:var(--brand); }
+
   /* Sidebar + bottom navigation */
-  body:not(.high-contrast) .desktop-nav,
-  body:not(.high-contrast) .mobile-bottom { background:var(--brand) !important; }
-  body:not(.high-contrast) .desktop-nav::-webkit-scrollbar-track { background:color-mix(in srgb,var(--brand-dark) 35%,transparent); }
-  body:not(.high-contrast) .desktop-nav::-webkit-scrollbar-thumb { background:color-mix(in srgb,var(--brand-accent) 70%,white); }
-  body:not(.high-contrast) .nav-item:hover,
-  body:not(.high-contrast) .nav-item.is-active { background:var(--brand-soft) !important; color:var(--brand-dark) !important; }
+  body[data-ui-theme] .desktop-nav,
+  body[data-ui-theme] .mobile-bottom { background:var(--brand) !important; }
+  body[data-ui-theme] .desktop-nav::-webkit-scrollbar-track { background:color-mix(in srgb,var(--brand-dark) 35%,transparent); }
+  body[data-ui-theme] .desktop-nav::-webkit-scrollbar-thumb { background:color-mix(in srgb,var(--brand-accent) 70%,white); }
+  body[data-ui-theme] .nav-item:hover,
+  body[data-ui-theme] .nav-item.is-active { background:var(--brand-soft) !important; color:var(--brand-dark) !important; }
 
   /* Override principal hard-coded green utility classes used throughout the app */
-  body:not(.high-contrast) .bg-\[\#145b4b\] { background-color:var(--brand) !important; }
-  body:not(.high-contrast) .hover\:bg-\[\#0d4036\]:hover { background-color:var(--brand-dark) !important; }
-  body:not(.high-contrast) .text-\[\#145b4b\] { color:var(--brand) !important; }
-  body:not(.high-contrast) .border-\[\#145b4b\] { border-color:var(--brand) !important; }
-  body:not(.high-contrast) .accent-\[\#145b4b\] { accent-color:var(--brand) !important; }
+  body[data-ui-theme] .bg-\[\#145b4b\] { background-color:var(--brand) !important; }
+  body[data-ui-theme] .hover\:bg-\[\#0d4036\]:hover { background-color:var(--brand-dark) !important; }
+  body[data-ui-theme] .text-\[\#145b4b\] { color:var(--brand) !important; }
+  body[data-ui-theme] .border-\[\#145b4b\] { border-color:var(--brand) !important; }
+  body[data-ui-theme] .accent-\[\#145b4b\] { accent-color:var(--brand) !important; }
 
   /* Generic brand elements that use CSS variables */
-  body:not(.high-contrast) .g74-brand-bg { background:var(--brand) !important; color:white !important; }
-  body:not(.high-contrast) .g74-brand-text { color:var(--brand) !important; }
-  body:not(.high-contrast) .g74-brand-border { border-color:var(--brand) !important; }
+  body[data-ui-theme] .g74-brand-bg { background:var(--brand) !important; color:white !important; }
+  body[data-ui-theme] .g74-brand-text { color:var(--brand) !important; }
+  body[data-ui-theme] .g74-brand-border { border-color:var(--brand) !important; }
 
   /* Keep selected classroom tab aligned with theme */
-  body:not(.high-contrast) .g65-tab.bg-\[\#145b4b\] { background:var(--brand) !important; }
+  body[data-ui-theme] .g65-tab.bg-\[\#145b4b\] { background:var(--brand) !important; }
 
   /* Custom color preview */
   .g74-theme-swatch { width:1.75rem; height:1.75rem; border-radius:999px; border:2px solid rgba(255,255,255,.95); box-shadow:0 0 0 1px rgba(23,34,38,.15); }
@@ -4407,17 +4409,34 @@ function g76NormalizeHeader(v){return String(v??'').trim().toLocaleLowerCase('es
     }
     async function g76ReadRosterFile(e){g113ResetOCR();const f=e.target.files?.[0];if(!f)return;g80CurrentFileName=f.name||'';const st=document.getElementById('g76-file-status');try{const ext=(f.name.split('.').pop()||'').toLowerCase();if(['csv','tsv'].includes(ext)){const t=await f.text(),d=ext==='tsv'?'\t':(t.includes('\t')?'\t':',');const m=t.split(/\r?\n/).filter(Boolean).map(l=>d==='\t'?l.split('\t'):l.split(','));g80CurrentSheetName='';g76RosterRows=g76RowsFromMatrix(m);g76AfterRowsLoaded(f.name);return;}if(typeof XLSX==='undefined'){if(st)st.textContent='No se cargó el lector Excel; usa CSV o verifica internet.';return showToast('Para .xlsx se necesita conexión al lector Excel');}g76Workbook=XLSX.read(await f.arrayBuffer(),{type:'array'});const sel=document.getElementById('g76-sheet-select');sel.innerHTML=g76Workbook.SheetNames.map(n=>`<option value="${escapeHTML(n)}">${escapeHTML(n)}</option>`).join('');document.getElementById('g76-sheet-wrap').classList.remove('hidden');g76UseSelectedSheet();if(st)st.textContent=`${f.name} · ${g76Workbook.SheetNames.length} hoja(s)`;}catch(err){console.error(err);showToast('No se pudo leer el archivo');}}
     function g76UseSelectedSheet(){if(!g76Workbook)return;g113ResetOCR();const n=document.getElementById('g76-sheet-select')?.value||g76Workbook.SheetNames[0],ws=g76Workbook.Sheets[n];g80CurrentSheetName=n;g76RosterRows=g76RowsFromMatrix(XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false}));g76AfterRowsLoaded(n);}
+    function g371PastedRosterMatrix(text){
+      const lines=text.replace(/^\uFEFF/,'').split(/\r\n|\n|\r/).filter(line=>line.trim());
+      const matrix=lines.map(line=>{
+        if(line.includes('\t')) return line.split('\t');
+        const numbered=line.trim().match(/^(?:n\s*[.º°]*\s*)?(\d+)(?:(?:\s*[.)-]+\s*)|\s+)(\p{L}.*)$/iu);
+        return numbered?[numbered[1],numbered[2]]:[line];
+      });
+      if(!matrix.length) return [];
+      const left=Math.min(...matrix.map(row=>row.findIndex(cell=>cell.trim())));
+      const right=matrix.reduce((width,row)=>{
+        let end=row.length;
+        while(end&&!row[end-1].trim()) end--;
+        return Math.max(width,end);
+      },0);
+      return matrix.map(row=>{
+        const cells=row.slice(left,right);
+        const numbered=cells[0]?.trim().match(/^(?:n\s*[.º°]*\s*)?(\d+)[.)-]*$/iu);
+        if(numbered&&cells.slice(1).some(g80LooksLikeStudentName)) cells[0]=numbered[1];
+        return cells;
+      });
+    }
+
     function g76ParsePastedRoster(){
       g113ResetOCR();
       const text=document.getElementById('g76-paste-data')?.value||'';
       if(!text.trim()) return showToast('Pega datos desde Excel');
-      const matrix=text.split(/\r\n|\n|\r/).map(line=>{
-        if(line.includes('\t')) return line.split('\t');
-        const numbered=line.trim().match(/^(\d+)[.)]?\s+(.+)$/);
-        return numbered?[numbered[1],numbered[2]]:[line];
-      });
       g80CurrentSheetName='';
-      g76RosterRows=g76RowsFromMatrix(matrix);
+      g76RosterRows=g76RowsFromMatrix(g371PastedRosterMatrix(text));
       g76AfterRowsLoaded('Datos pegados');
     }
     function g76AfterRowsLoaded(label,source='spreadsheet'){g98RosterEdits.clear();g271RosterSource=source;if(!g76RosterRows.length)return showToast('No se encontraron filas');const mapGrid=document.getElementById('g76-map-grid');if(mapGrid)mapGrid.classList.remove('hidden');const heading=document.querySelector('#g76-mapping-section h4');if(heading)heading.textContent='3. Relacionar columnas';const headers=Object.keys(g76RosterRows[0]||{}),grid=document.getElementById('g76-map-grid');grid.innerHTML=G81_FIELDS.map(([k,l,a])=>{const aliases=a.map(g76NormalizeHeader),det=headers.find(h=>aliases.includes(g76NormalizeHeader(h)))||'';return `<label class="text-xs font-bold">${escapeHTML(l)}<select id="g76-map-${k}" class="mt-1 w-full rounded-xl border p-2 text-xs" onchange="g76BuildRosterPreview()"><option value="">— No usar —</option>${headers.map(h=>`<option value="${escapeHTML(h)}" ${h===det?'selected':''}>${escapeHTML(h)}</option>`).join('')}</select></label>`;}).join('');document.getElementById('g76-row-count').textContent=`${g76RosterRows.length} fila(s)`;document.getElementById('g76-mapping-section').classList.remove('hidden');document.getElementById('g76-preview-section').classList.remove('hidden');g80AutoMapRoster();g76BuildRosterPreview();showToast(`${label}: ${g76RosterRows.length} filas`);}
@@ -16283,12 +16302,20 @@ function renderSchedule() {
       };
     }
 
+    function g373ContrastBrand(color){
+      const {r,g,b}=g74HexToRgb(color);
+      const linear=value=>value/255<=0.04045?value/255/12.92:((value/255+0.055)/1.055)**2.4;
+      const luminance=0.2126*linear(r)+0.7152*linear(g)+0.0722*linear(b);
+      return 1.05/(luminance+0.05)>=4.5?color:g74Mix(color,'#000000',0.56);
+    }
+
     function g74ApplyTheme(theme,customColor='',persistUI=true){
-      const key=G74_THEME_PRESETS[theme]?theme:(theme==='custom'?'custom':'green');
+      const key=Object.hasOwn(G74_THEME_PRESETS,theme)?theme:(theme==='custom'?'custom':'green');
       const palette=key==='custom'?g74CustomPalette(customColor):G74_THEME_PRESETS[key];
 
       document.body.dataset.uiTheme=key;
       document.body.style.setProperty('--custom-brand',palette.brand);
+      document.body.style.setProperty('--custom-brand-contrast',g373ContrastBrand(palette.brand));
       document.body.style.setProperty('--custom-brand-dark',palette.dark);
       document.body.style.setProperty('--custom-brand-soft',palette.soft);
       document.body.style.setProperty('--custom-brand-accent',palette.accent);
@@ -16304,7 +16331,11 @@ function renderSchedule() {
       const name=document.getElementById('g74-theme-name');
       if(name) name.textContent=palette.name;
 
-      document.querySelectorAll('.g74-theme-card').forEach(el=>el.classList.toggle('is-selected',el.dataset.theme===key));
+      document.querySelectorAll('.g74-theme-card').forEach(el=>{
+        const selected=el.dataset.theme===key;
+        el.classList.toggle('is-selected',selected);
+        el.setAttribute('aria-pressed',String(selected));
+      });
       const picker=document.getElementById('g74-custom-color');
       if(picker && key==='custom') picker.value=palette.brand;
 
@@ -16314,7 +16345,7 @@ function renderSchedule() {
     }
 
     async function g74SelectTheme(theme){
-      if(!G74_THEME_PRESETS[theme]) return;
+      if(!Object.hasOwn(G74_THEME_PRESETS,theme)) return;
       const palette=G74_THEME_PRESETS[theme];
       g74ApplyTheme(theme,'',true);
       localData.settings['ui_theme']=theme;
@@ -22599,6 +22630,23 @@ function openRosterUpdate(groupId) {
   rosterDialog.showModal();
 }
 
+function g372OfficialRosterHeader(line){
+  const [number,...name]=line.trim().split(/[\t,;]/).map(g76NormalizeHeader);
+  return /^(?:numero|num|n|no)(?: de lista)?$/.test(number)&&name.some(value=>/\bnombre\b/.test(value));
+}
+
+function g372OfficialRosterLine(line,index){
+  const raw=line.trim();
+  const separator=raw.includes('\t')?'\t':raw.includes(';')?';':',';
+  const parts=raw.split(separator);
+  if(parts.length>1){
+    const number=parts[0].trim().match(/^(?:n\s*[.º°]*\s*)?(\d+)[.)-]*$/iu);
+    if(number) return parseStudentImportLine([number[1],...parts.slice(1)].join('\t'),index);
+  }
+  const [cells]=g371PastedRosterMatrix(raw);
+  return parseStudentImportLine(cells.length===2?cells.join('\t'):raw,index);
+}
+
 function stageRosterPaste() {
   const text=rosterEditor('paste').value.trim();
   const status=rosterEditor('paste-status');
@@ -22611,10 +22659,10 @@ function stageRosterPaste() {
   }
   const staged=[], names=new Set(), numbers=new Set();
   const problems=[];
-  for(const [index,line] of text.split(/\r?\n/).entries()){
+  for(const [index,line] of text.split(/\r\n|\n|\r/).entries()){
     if(!line.trim()) continue;
-    if(index===0&&/^(?:n[uú]m(?:ero)?\.?|n[.º°]|no\.?)(?:\s+de\s+lista)?\s*[\t,;]/i.test(line)&&/\bnombre/i.test(line)) continue;
-    const parsed=parseStudentImportLine(line,index);
+    if(index===0&&g372OfficialRosterHeader(line)) continue;
+    const parsed=g372OfficialRosterLine(line,index);
     const number=parsed?.number, name=normalizeStudentName(parsed?.full_name);
     const candidates=matches.get(name)||[];
     if(!name||!Number.isSafeInteger(number)||number<1||numbers.has(number)||names.has(name)||candidates.length>1){
