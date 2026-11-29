@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G381 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G382 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -18045,18 +18045,18 @@ renderReports=function(){
   const groupId=document.getElementById('report-group-select')?.value||activeGroupId;
   const studentId=type==='STUDENT'?document.getElementById('report-student-select')?.value||'':'';
   const host=document.getElementById('g118-academic-report');
-  const previousStudent=host.dataset.student;
-  const previousRange=!host.hidden&&studentId&&previousStudent&&previousStudent!==studentId&&host.dataset.group===groupId
+  const showParticipation=type==='GROUP'||(type==='STUDENT'&&Boolean(studentId));
+  const previousRange=showParticipation&&!host.hidden&&host.dataset.group===groupId&&host.dataset.student!==studentId
     ? g119Context(host.id) : null;
-  host.hidden=type!=='GROUP'&&!(type==='STUDENT'&&studentId);
-  if(host.hidden) return;
+  host.hidden=!showParticipation;
+  if(!showParticipation) return;
   g118Panel(host.id,groupId,studentId);
   if(previousRange&&!g376InvalidParticipationRange(previousRange)){
     const {from,to}=previousRange;
     const currentRange=g119Context(host.id);
     if(from!==currentRange.from||to!==currentRange.to){
       g381ApplyParticipationDates(host.id,from,to);
-      host.querySelector('[data-g121-status]').textContent='Rango de fechas conservado al cambiar de alumno.';
+      host.querySelector('[data-g121-status]').textContent='Se conservó el rango de fechas del reporte anterior.';
     }
   }
 };
