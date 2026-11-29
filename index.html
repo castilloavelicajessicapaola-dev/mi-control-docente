@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G380 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G381 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -18045,13 +18045,24 @@ renderReports=function(){
   const groupId=document.getElementById('report-group-select')?.value||activeGroupId;
   const studentId=type==='STUDENT'?document.getElementById('report-student-select')?.value||'':'';
   const host=document.getElementById('g118-academic-report');
+  const previousStudent=host.dataset.student;
+  const previousRange=!host.hidden&&studentId&&previousStudent&&previousStudent!==studentId&&host.dataset.group===groupId
+    ? g119Context(host.id) : null;
   host.hidden=type!=='GROUP'&&!(type==='STUDENT'&&studentId);
-  if(!host.hidden) g118Panel(host.id,groupId,studentId);
+  if(host.hidden) return;
+  g118Panel(host.id,groupId,studentId);
+  if(previousRange&&!g376InvalidParticipationRange(previousRange)){
+    const {from,to}=previousRange;
+    const currentRange=g119Context(host.id);
+    if(from!==currentRange.from||to!==currentRange.to){
+      g381ApplyParticipationDates(host.id,from,to);
+      host.querySelector('[data-g121-status]').textContent='Rango de fechas conservado al cambiar de alumno.';
+    }
+  }
 };
 </script><script id="g119-report-tools">/* G305: searchable reports, audit detail, printable view and complete CSV. */
 function g119Context(hostId){const h=document.getElementById(hostId);return {host:h,groupId:h.dataset.group,studentId:h.dataset.student||'',from:h.querySelector('[data-from]').value,to:h.querySelector('[data-to]').value};}
 function g380SetParticipationRange(hostId,days){
-  const {host}=g119Context(hostId);
   let from='',to='';
   if(days){
     const date=new Date();
@@ -18060,6 +18071,10 @@ function g380SetParticipationRange(hostId,days){
     date.setDate(date.getDate()-(days-1));
     from=dateToLocalISO(date);
   }
+  g381ApplyParticipationDates(hostId,from,to);
+}
+function g381ApplyParticipationDates(hostId,from,to){
+  const host=document.getElementById(hostId);
   host.querySelector('[data-from]').value=from;
   host.querySelector('[data-to]').value=to;
   g119RenderRows(hostId);
