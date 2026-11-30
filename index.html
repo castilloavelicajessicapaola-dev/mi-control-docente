@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G399 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G401 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -859,7 +859,16 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
             <div>
               <p class="text-xs font-bold tracking-[.15em] uppercase text-[#145b4b]">Centro de atención</p>
               <h2 class="serif text-3xl font-semibold mt-1">Pendientes Académicos</h2>
-              <p class="text-sm text-[#66767a] mt-1">Alertas derivadas de tus datos reales. Nada se marca o modifica automáticamente.</p>
+              <div class="mt-2 flex flex-wrap items-center gap-2">
+                <label for="pending-active-trimester" class="text-sm font-semibold">Trimestre activo</label>
+                <select id="pending-active-trimester" class="rounded-xl border border-[#c7d3c8] bg-white px-3 py-2 text-sm" aria-describedby="pending-active-trimester-status" onchange="savePendingAcademicTrimester(this)">
+                  <option value="">Automático según cierres</option>
+                  <option value="T1">Trimestre 1</option>
+                  <option value="T2">Trimestre 2</option>
+                  <option value="T3">Trimestre 3</option>
+                </select>
+              </div>
+              <p id="pending-active-trimester-status" class="mt-2 text-sm text-[#66767a]" role="status"></p>
             </div>
             <button type="button" class="rounded-xl px-4 py-2.5 font-bold text-sm border border-[#145b4b] text-[#145b4b]" onclick="renderPendingStats()">
               <i data-lucide="refresh-cw" class="w-4 h-4 inline"></i> Actualizar
@@ -7917,7 +7926,7 @@ function renderStudentManageList() {
       const existing=editId?localData.activities.find(a=>a.activity_id===editId):null;
       const targetGroupId=existing?.group_id||activeGroupId;
       const targetTrimester=document.getElementById('act-trimester')?.value||getCurrentGradebookTrimester();
-      if (targetGroupId && isTrimesterClosed(targetGroupId, targetTrimester)) return showToast('Ese trimestre está cerrado. Reábrelo para modificar actividades.');
+      if (targetGroupId && (isTrimesterClosed(targetGroupId, targetTrimester) || (existing && isTrimesterClosed(existing.group_id, existing.trimester)))) return showToast('Ese trimestre está cerrado. Reábrelo para modificar actividades.');
       if (!targetGroupId) return showToast('Seleccione un grupo');
       const group = localData.groups.find(g => g.group_id === targetGroupId);
       if(!group) return showToast('Grupo no disponible');
@@ -8027,6 +8036,7 @@ function renderStudentManageList() {
     function updateTempGradeResult(activityId, studentId, field, rawValue) {
       const activity = localData.activities.find(a => a.activity_id === activityId);
       if (!activity) return;
+      if (isTrimesterClosed(activity.group_id, activity.trimester)) return showToast('El trimestre está cerrado. Reábrelo antes de modificar calificaciones o entregas.');
       const key = gradeResultKey(activityId, studentId);
       const draft = getDraftOrStoredResult(activity, studentId);
 
@@ -8422,8 +8432,8 @@ function renderStudentManageList() {
 
 
     /* G5: CIERRE Y REAPERTURA DE TRIMESTRES */
-    function getTrimesterClosure(groupId, trimester) {
-      return localData.academic_closures.find(c => c.group_id === groupId && c.trimester === trimester && c.status === 'CLOSED') || null;
+    function getTrimesterClosure(groupId, trimester, closures = localData.academic_closures) {
+      return (closures || []).find(c => c.group_id === groupId && c.trimester === (trimester || 'T1') && c.status === 'CLOSED') || null;
     }
 
     function isTrimesterClosed(groupId, trimester) {
@@ -9918,6 +9928,8 @@ async function savePresentationOrder(key, ids, baseline) {
         showToast('Selecciona una actividad para aplicar el estado');
         return;
       }
+      const activity=localData.activities.find(row=>row.activity_id===activityId);
+      if (activity && isTrimesterClosed(activity.group_id,activity.trimester)) return showToast('El trimestre está cerrado. Reábrelo antes de cambiar las entregas.');
       const students=getGradebookStudentsSafe(groupId);
       students.forEach(s=>updateTempGradeResult(activityId,s.student_id,'delivery_status',status));
       if(typeof g58RefreshDirtyState==='function') g58RefreshDirtyState();
@@ -9932,6 +9944,8 @@ async function savePresentationOrder(key, ids, baseline) {
         showToast('Selecciona una actividad para aplicar el estado');
         return;
       }
+      const activity=localData.activities.find(row=>row.activity_id===activityId);
+      if (activity && isTrimesterClosed(activity.group_id,activity.trimester)) return showToast('El trimestre está cerrado. Reábrelo antes de cambiar las entregas.');
       const students=getGradebookStudentsSafe(groupId);
       students.forEach(s=>updateTempGradeResult(activityId,s.student_id,'delivery_status',status));
       g58RefreshDirtyState();
@@ -9945,6 +9959,7 @@ async function savePresentationOrder(key, ids, baseline) {
       if(!tbody||!thead) return;
 
       const allActivities=orderedActivities(groupId,trimester);
+      const closed=isTrimesterClosed(groupId,trimester);
 
       const quick=document.getElementById('quick-activity-select');
       const focusId=quick?.value || '';
@@ -9992,7 +10007,7 @@ async function savePresentationOrder(key, ids, baseline) {
           return `<td data-activity-id="${escapeHTML(a.activity_id)}" class="py-3 px-2 text-center align-middle">
             <div class="flex flex-col items-center gap-2">
               <div class="flex items-center gap-1">
-                <input data-grade-input data-activity-id="${escapeHTML(a.activity_id)}" data-student-id="${escapeHTML(s.student_id)}" type="text" inputmode="decimal" autocomplete="off" value="${escapeHTML(String(grade))}" placeholder="—"
+                <input ${closed?'disabled':''} data-grade-input data-activity-id="${escapeHTML(a.activity_id)}" data-student-id="${escapeHTML(s.student_id)}" type="text" inputmode="decimal" autocomplete="off" value="${escapeHTML(String(grade))}" placeholder="—"
                   aria-label="Calificación de ${escapeHTML(s.full_name||'alumno')} en ${escapeHTML(a.activity_code||'actividad')}"
                   class="w-20 h-10 text-center border-2 border-[#c7d3c8] rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-300"
                   onfocus="this.select()"
@@ -10001,7 +10016,7 @@ async function savePresentationOrder(key, ids, baseline) {
               </div>
               <span data-grade-error role="alert" class="hidden text-xs text-red-700"></span><div class="flex flex-wrap justify-center gap-1.5" role="group" aria-label="Estado de entrega">
                 ${['AT','TA','JU','SE',''].map(v=>`
-                  <button type="button"
+                  <button type="button" ${closed?'disabled':''}
                     class="min-w-[42px] px-2.5 py-1.5 rounded-lg text-[11px] font-bold border-2 transition focus:outline-none focus:ring-2 focus:ring-offset-1 ${buttonClass(status,v)}"
                     aria-pressed="${status===v?'true':'false'}" data-delivery-status="${v}" data-class-on="${escapeHTML(buttonClass(v,v))}" data-class-off="${escapeHTML(buttonClass('__none__',v))}"
                     title="${labelMap[v]}"
@@ -12649,6 +12664,52 @@ function renderSchedule() {
       groupSelect.value = availableGroups.some(group => group.group_id === selectedGroup) ? selectedGroup : 'ALL';
     }
 
+    function pendingAcademicTrimesterKey() {
+      return 'pending_academic_trimester::'+getCurrentSchoolYear();
+    }
+
+    function getPendingAcademicTrimester() {
+      const terms = ['T1','T2','T3'];
+      const selected = localData.settings[pendingAcademicTrimesterKey()];
+      if (terms.includes(selected)) return selected;
+      const groups = getActiveCycleGroupIds();
+      let lastClosed = -1;
+      for (const closure of localData.academic_closures) {
+        if (groups.has(closure.group_id) && (closure.status === 'CLOSED' || closure.closed_at)) {
+          lastClosed = Math.max(lastClosed, terms.indexOf(closure.trimester));
+        }
+      }
+      return terms[Math.min(lastClosed + 1, terms.length - 1)];
+    }
+
+    async function savePendingAcademicTrimester(select) {
+      const value = select.value;
+      if (!['','T1','T2','T3'].includes(value)) return;
+      const key = pendingAcademicTrimesterKey();
+      select.disabled = true;
+      try {
+        await dbPut('settings', {key, value});
+        localData.settings[key] = value;
+      } catch (error) {
+        showToast('No se pudo guardar el trimestre activo.');
+      } finally {
+        select.disabled = false;
+        renderPendingStats();
+      }
+    }
+
+    function openPendingAcademicGradebook(groupId, trimester) {
+      if (typeof g134Pending === 'function' && (g134Saving || g134Pending())) {
+        return showToast('Guarda o descarta los borradores del cuaderno antes de cambiar de trimestre.');
+      }
+      if (isTrimesterClosed(groupId, trimester)) {
+        return showToast('El trimestre está cerrado. Selecciónalo en Actividades para reabrirlo.');
+      }
+      const select = document.getElementById('gradebook-trimester-select');
+      if (select) select.value = trimester;
+      switchAndSelectGradebook(groupId);
+    }
+
     function getAcademicPendingItems() {
       const items = [];
       const activeCycleGroupIds = new Set(
@@ -12656,6 +12717,8 @@ function renderSchedule() {
           .filter(g => (g.status || 'ACTIVE') !== 'ARCHIVED' && getGroupSchoolYear(g) === getCurrentSchoolYear())
           .map(g => g.group_id)
       );
+      const activeTrimester = getPendingAcademicTrimester();
+      const isOpenActiveTrimester = (groupId, trimester) => (trimester || 'T1') === activeTrimester && !isTrimesterClosed(groupId, activeTrimester);
       const todayISO = getLocalDateISO();
       const now = new Date();
       const day = now.getDay();
@@ -12680,7 +12743,8 @@ function renderSchedule() {
       });
 
       // 2) Active activities due today or earlier: explicit SE and blank grades.
-      localData.activities.filter(a => activeCycleGroupIds.has(a.group_id) && (a.status || 'ACTIVE') === 'ACTIVE' && a.due_date && a.due_date <= todayISO).forEach(activity => {
+      localData.activities.filter(a => activeCycleGroupIds.has(a.group_id) && (a.status || 'ACTIVE') === 'ACTIVE' &&
+        isOpenActiveTrimester(a.group_id, a.trimester) && a.due_date && a.due_date <= todayISO).forEach(activity => {
         const students = localData.students.filter(s => s.group_id === activity.group_id && s.status !== 'INACTIVE');
         students.forEach(student => {
           const result = localData.activity_results.find(r => r.activity_id === activity.activity_id && r.student_id === student.student_id);
@@ -12691,14 +12755,14 @@ function renderSchedule() {
               id:`DEL-${activity.activity_id}-${student.student_id}`, type:'DELIVERY', priority:'HIGH', group_id:activity.group_id, student_id:student.student_id,
               title:'Actividad sin entregar', detail:`${student.full_name} · ${activity.activity_code || ''} ${activity.activity_name || ''}`.trim(),
               meta:`${pendingGroupLabel(activity.group_id)} · vencimiento ${formatLocalDateDisplay(activity.due_date)}`,
-              sort_date:activity.due_date, action_label:'Abrir actividades', action:`switchAndSelectGradebook('${activity.group_id}')`, search:`${student.full_name} ${activity.activity_name} ${activity.activity_code || ''} ${pendingGroupLabel(activity.group_id)}`
+              sort_date:activity.due_date, action_label:'Abrir actividades', action:`openPendingAcademicGradebook('${activity.group_id}','${activeTrimester}')`, search:`${student.full_name} ${activity.activity_name} ${activity.activity_code || ''} ${pendingGroupLabel(activity.group_id)}`
             });
           } else if (!hasGrade && delivery && delivery !== 'SE') {
             items.push({
               id:`GRD-${activity.activity_id}-${student.student_id}`, type:'GRADE', priority:'MEDIUM', group_id:activity.group_id, student_id:student.student_id,
               title:'Entrega sin calificación', detail:`${student.full_name} · ${activity.activity_code || ''} ${activity.activity_name || ''}`.trim(),
               meta:`Estado ${delivery} · ${pendingGroupLabel(activity.group_id)}`,
-              sort_date:activity.due_date, action_label:'Capturar calificación', action:`switchAndSelectGradebook('${activity.group_id}')`, search:`${student.full_name} ${activity.activity_name} ${activity.activity_code || ''} ${pendingGroupLabel(activity.group_id)}`
+              sort_date:activity.due_date, action_label:'Capturar calificación', action:`openPendingAcademicGradebook('${activity.group_id}','${activeTrimester}')`, search:`${student.full_name} ${activity.activity_name} ${activity.activity_code || ''} ${pendingGroupLabel(activity.group_id)}`
             });
           }
         });
@@ -12795,7 +12859,7 @@ function renderSchedule() {
       // G31: planes de recuperación vencidos o por atender.
       for(const r of (localData.recovery_plans||[])){
         if(!r.due_date||['COMPLETED','APPLIED','CANCELLED'].includes(r.status)||r.due_date>todayISO) continue;
-        if(!activeCycleGroupIds.has(r.group_id)) continue;
+        if(!activeCycleGroupIds.has(r.group_id)||!isOpenActiveTrimester(r.group_id,r.trimester)) continue;
         const st=localData.students.find(s=>s.student_id===r.student_id);
         items.push({
           id:`RECOVERY_${r.recovery_id}`,
@@ -12927,6 +12991,11 @@ function renderSchedule() {
     }
 
     function renderPendingStats() {
+      const trimesterSelect = document.getElementById('pending-active-trimester');
+      const savedTrimester = localData.settings[pendingAcademicTrimesterKey()];
+      if (!trimesterSelect.disabled) trimesterSelect.value = ['T1','T2','T3'].includes(savedTrimester) ? savedTrimester : '';
+      document.getElementById('pending-active-trimester-status').textContent =
+        'Actividades y recuperación del '+getPendingAcademicTrimester()+' abierto en cada grupo.';
       const schools = new Map(localData.schools.map(school => [String(school.school_id), school]));
       populatePendingFilters(schools);
       const items = getAcademicPendingItems();
@@ -13981,6 +14050,32 @@ function renderSchedule() {
       openModal('modal-recovery-plan');
     }
 
+    async function saveOpenRecoveryPlan(record) {
+      const db = await openDatabase();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(['recovery_plans','academic_closures'], 'readwrite');
+        const store = tx.objectStore('recovery_plans');
+        const existing = store.get(record.recovery_id);
+        const closures = tx.objectStore('academic_closures').getAll();
+        let pending = 2;
+        let failure;
+        const save = () => {
+          if (--pending) return;
+          const closed = [existing.result, record].some(row =>
+            row && getTrimesterClosure(row.group_id, row.trimester, closures.result));
+          if (closed) {
+            failure = Error('El trimestre está cerrado. Reábrelo antes de modificar la recuperación.');
+            tx.abort();
+            return;
+          }
+          store.put(record);
+        };
+        existing.onsuccess = closures.onsuccess = save;
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(failure || tx.error || Error('No se guardó el plan de recuperación.'));
+      });
+    }
+
     async function saveRecoveryPlan(e) {
       e.preventDefault();
       const id=document.getElementById('recovery-id').value;
@@ -14015,7 +14110,8 @@ function renderSchedule() {
         updated_at:now
       };
       if(!record.title) return showToast('Escribe el nombre del plan');
-      await dbPut('recovery_plans',record);
+      try { await saveOpenRecoveryPlan(record); }
+      catch (error) { return showToast(error.message); }
       await refreshLocalCache();
       closeModal('modal-recovery-plan');
       renderRecoveryCenter();
@@ -18617,21 +18713,27 @@ function g120AcademicAttendancePie(records, note) {
   ], {totalLabel:'Registros', note});
 }
 
-function g120AcademicDeliveryPie(groupIds, students, period, showActivityLinks = false) {
-  const activityGroups = new Map();
+function getAcademicDeliveryRecords(groupIds, students, period) {
+  const activities = new Map();
   for (const groupId of groupIds) {
     for (const activity of getOrderedReportActivities(groupId, period)) {
-      activityGroups.set(activity.activity_id, groupId);
+      activities.set(activity.activity_id, {activity, groupId, order:activities.size});
     }
   }
-  const studentGroups = new Map(students.map(student => [student.student_id, student.group_id]));
-  const counts = {AT:0, TA:0, JU:0, SE:0};
+  const roster = new Map(students.map(student => [student.student_id, student]));
+  const records = {AT:[], TA:[], JU:[], SE:[]};
   for (const result of localData.activity_results) {
-    const groupId = activityGroups.get(result.activity_id);
-    if (groupId === undefined || studentGroups.get(result.student_id) !== groupId) continue;
+    const entry = activities.get(result.activity_id);
+    const student = roster.get(result.student_id);
+    if (!entry || !student || student.group_id !== entry.groupId) continue;
     const status = String(result.delivery_status ?? '').trim();
-    if (Object.hasOwn(counts, status)) counts[status]++;
+    if (Object.hasOwn(records, status)) records[status].push({student, ...entry});
   }
+  return records;
+}
+
+function g120AcademicDeliveryPie(records, showActivityLinks = false) {
+  const counts = Object.fromEntries(Object.entries(records).map(([status, rows]) => [status, rows.length]));
   const chart = g120Pie('Estados de entrega del periodo', [
     {label:deliveryStatusLabel('AT'), value:counts.AT, color:'#16735e'},
     {label:deliveryStatusLabel('TA'), value:counts.TA, color:'#b45309'},
@@ -18652,6 +18754,45 @@ function g120AcademicDeliveryPie(groupIds, students, period, showActivityLinks =
       <p class="font-semibold">Ver actividades por estado</p>
       <div class="flex flex-wrap gap-2" role="group" aria-label="Ver actividades por estado de entrega">${buttons}</div>
     </div></article>`);
+}
+
+function addGroupDeliveryDetails(host, records) {
+  const details = document.createElement('details');
+  details.className = 'no-print rounded-xl border border-[#d9e1da] p-3 mt-3';
+  details.innerHTML = `<summary class="font-semibold">Ver alumnos y actividades por estado de entrega</summary>
+    <div class="mt-3">
+      <label for="group-report-delivery-detail" class="block text-sm font-semibold">Estado de entrega</label>
+      <select id="group-report-delivery-detail" class="mt-1 rounded-xl border border-[#c7d3c8] px-3 py-2 text-sm" aria-controls="group-report-delivery-rows"></select>
+      <p data-delivery-detail-count role="status"></p>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead><tr><th scope="col" class="p-2">N.º</th><th scope="col" class="p-2">Alumno</th><th scope="col" class="p-2">Código</th><th scope="col" class="p-2">Actividad</th></tr></thead>
+          <tbody id="group-report-delivery-rows"></tbody>
+        </table>
+      </div>
+    </div>`;
+  const select = details.querySelector('select');
+  const preferred = ['SE', 'TA', 'AT', 'JU'];
+  renderSelectOptions(select, preferred.map(status => [status, deliveryStatusLabel(status)+' ('+records[status].length+')']));
+  select.value = preferred.find(status => records[status].length) || 'SE';
+
+  const showRows = () => {
+    const rows = records[select.value].slice().sort((a, b) =>
+      (Number(a.student.student_number)||999)-(Number(b.student.student_number)||999)
+      || String(a.student.full_name).localeCompare(String(b.student.full_name), 'es-MX')
+      || a.order-b.order);
+    details.querySelector('[data-delivery-detail-count]').textContent =
+      rows.length === 1 ? '1 registro' : rows.length+' registros';
+    details.querySelector('tbody').innerHTML = rows.map(({student, activity}) => `<tr class="border-t">
+      <td class="p-2">${escapeHTML(student.student_number || '—')}</td>
+      <td class="p-2">${escapeHTML(student.full_name)}</td>
+      <td class="p-2">${escapeHTML(activity.activity_code || '—')}</td>
+      <td class="p-2">${escapeHTML(activity.activity_name)}</td>
+    </tr>`).join('') || '<tr><td colspan="4" class="p-2">Sin registros con este estado.</td></tr>';
+  };
+  details.ontoggle = () => { if (details.open) showRows(); };
+  select.onchange = showRows;
+  host.appendChild(details);
 }
 
 function g120AcademicCharts() {
@@ -18688,7 +18829,7 @@ function g120AcademicCharts() {
     const attendance = g120AcademicAttendancePie(localData.attendance.filter(record => groupIds.has(record.group_id)),
       'Incluye todas las fechas de los grupos que coinciden con los filtros.');
     const students = localData.students.filter(student => groupIds.has(student.group_id) && student.status !== 'INACTIVE');
-    const deliveries = g120AcademicDeliveryPie(groupIds, students, period);
+    const deliveries = g120AcademicDeliveryPie(getAcademicDeliveryRecords(groupIds, students, period));
     host.innerHTML = heading + '<div class="g120-grid g120-academic-grid">' + results + attendance + deliveries + '</div>'
       + g120Bars('Promedio por grupo', averages, {note:'Cada grupo conserva su escala de evaluación.'});
     return;
@@ -18712,8 +18853,10 @@ function g120AcademicCharts() {
   const attendance = g120AcademicAttendancePie(localData.attendance.filter(record =>
     record.group_id === groupId && ids.has(record.student_id)),
     'Incluye todas las fechas registradas, independientemente del trimestre.');
-  const deliveries = g120AcademicDeliveryPie([groupId], students, period, type === 'STUDENT' && students.length === 1);
+  const deliveryRecords = getAcademicDeliveryRecords([groupId], students, period);
+  const deliveries = g120AcademicDeliveryPie(deliveryRecords, type === 'STUDENT' && students.length === 1);
   host.innerHTML = heading + '<div class="g120-grid g120-academic-grid">' + results + attendance + deliveries + '</div>';
+  if (type === 'GROUP') addGroupDeliveryDetails(host, deliveryRecords);
 }
 const g120OriginalReports=renderReports;renderReports=function(){g120OriginalReports();g120AcademicCharts();};
 {const style=document.createElement('style');style.textContent=g120ChartCSS+'.g118-report{border:1px solid #d9e1da;border-radius:20px;background:white;padding:20px;margin:16px 0;color:#172226}.g118-report h3{font-size:20px;font-weight:700}.g118-toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.g118-toolbar label{display:flex;flex-direction:column;font-size:12px;max-width:100%}.g118-toolbar input,.g118-toolbar button,.g118-toolbar select{padding:8px;border:1px solid #b6c7bc;border-radius:8px;background:white;max-width:100%}.g118-report p{font-size:12px;margin:12px 0;color:#58696e}.g118-scroll{overflow:auto}.g118-report table{width:100%;border-collapse:collapse;min-width:520px}.g118-report td,.g118-report th{padding:10px;border-bottom:1px solid #d9e1da;text-align:center;font-size:12px}.g118-report th:first-child{text-align:left}.g119-events{list-style:disc;padding-left:18px;max-width:500px;font-weight:400}.g119-events li{padding:8px 0;font-size:12px;overflow-wrap:anywhere}.g118-report summary{color:#145b4b;cursor:pointer;font-size:11px;font-weight:400;margin-top:6px}@media print{.g118-toolbar{display:none!important}.g118-scroll{overflow:visible}.g118-report table{min-width:0}}';document.head.appendChild(style);}
@@ -18806,7 +18949,7 @@ function g125ToggleFields(){document.getElementById('g125-reason').disabled=!['F
 function g125ParseGrade(raw,max){const value=String(raw??'').trim();if(!value)return null;if(!/^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(value))throw Error('Escribe una calificación completa, por ejemplo 10 u 8.5.');const n=Number(value.replace(',','.'));if(!Number.isFinite(n)||n<0||n>max)throw Error('La calificación debe estar entre 0 y '+max+'.');return n;}
 function g125DraftConflict(draft,input){if(input.useGrade&&draft.activity&&tempGradebookState.has(gradeResultKey(draft.activity.activity_id,draft.studentId)))throw Error('Este alumno y actividad tienen cambios sin guardar en Calificaciones. Guárdalos o descártalos antes de usar el plano.');const same=document.getElementById('attendance-group-select')?.value===draft.groupId&&document.getElementById('attendance-date')?.value===draft.date;if(input.attendance!=='keep'&&same&&Object.prototype.hasOwnProperty.call(tempAttendanceState,draft.studentId)&&(tempAttendanceState[draft.studentId]||null)!==((localData.attendance.find(a=>a.group_id===draft.groupId&&a.student_id===draft.studentId&&a.attendance_date===draft.date)?.attendance_status)||null))throw Error('Hay un cambio de asistencia sin guardar para este alumno y fecha. Revisa primero el módulo Asistencia.');}
 async function g125Write(draft,input){if(!draft||!draft.groupId||!draft.studentId||!draft.id||!g125DateValid(draft.date))throw Error('Abre nuevamente el alumno para revisar el grupo y la fecha.');if(!['keep','P','R','F','FJ','RJ','SA'].includes(input.attendance))throw Error('Selecciona una asistencia válida.');if(input.attendance==='keep'&&!input.useGrade)throw Error('Elige una asistencia o activa la captura de calificación.');if(input.useGrade&&!draft.activity)throw Error('Selecciona una actividad.');if(!['','AT','TA','SE','JU'].includes(input.delivery||''))throw Error('Selecciona un estado de entrega válido.');g125DraftConflict(draft,input);const parsedGrade=input.useGrade?g125ParseGrade(input.grade,g115MaxGrade(draft.activity)):null,db=await openDatabase(),names=['students','groups','activities','attendance','activity_results','academic_closures','settings'];let result=await new Promise((resolve,reject)=>{const tx=db.transaction(names,'readwrite'),data={};let count=0,error,intended;tx.oncomplete=()=>resolve(intended);tx.onabort=()=>reject(error||tx.error||Error('No se guardaron los cambios.'));tx.onerror=()=>{};for(const name of names){const request=tx.objectStore(name).getAll();request.onsuccess=()=>{data[name]=request.result;if(++count!==names.length)return;try{const receiptKey='g125_seat_actions::'+draft.groupId,receipts=data.settings.find(s=>s.key===receiptKey)?.value||{version:1,actions:[]},prior=receipts.actions.find(a=>a.id===draft.id);if(prior){intended=prior;return;}const student=data.students.find(s=>s.student_id===draft.studentId&&s.group_id===draft.groupId&&(!s.status||s.status==='ACTIVE')),group=data.groups.find(g=>g.group_id===draft.groupId);if(!student||!group||group.status==='ARCHIVED')throw Error('El alumno o el grupo ya no están disponibles. Actualiza el aula.');const now=new Date().toISOString();intended={id:draft.id,studentId:draft.studentId,date:draft.date,at:now,attendance:null,grade:null};if(input.attendance!=='keep'){const records=data.attendance.filter(a=>a.group_id===draft.groupId&&a.student_id===draft.studentId&&a.attendance_date===draft.date);if(records.length>1)throw Error('Hay asistencias duplicadas. Revisa la integridad antes de actualizar.');const old=records[0]||null;if(g124Stable(old)!==g124Stable(draft.attendance))throw Error('La asistencia cambió después de abrir el asiento. Cierra y vuelve a abrirlo para revisar.');const record={...(old||{}),attendance_id:old?.attendance_id||generateId('att'),school_id:group.school_id||'',group_id:draft.groupId,student_id:draft.studentId,attendance_date:draft.date,attendance_status:input.attendance,note:old?.note||'',justification_reason:['FJ','RJ'].includes(input.attendance)?String(input.reason||'').trim().slice(0,500):old?.justification_reason||'',created_at:old?.created_at||now,updated_at:now};tx.objectStore('attendance').put(record);intended.attendance=record;}
- if(input.useGrade){const activity=data.activities.find(a=>a.activity_id===draft.activity.activity_id&&a.group_id===draft.groupId&&(a.status||'ACTIVE')==='ACTIVE');if(!activity||g124Stable(activity)!==g124Stable(draft.activity))throw Error('La actividad cambió. Cierra y revisa de nuevo la captura.');if(data.academic_closures.some(c=>c.group_id===draft.groupId&&c.trimester===activity.trimester&&c.status==='CLOSED'))throw Error('El trimestre está cerrado. Reábrelo desde el módulo de evaluación antes de modificar la nota.');const grade=g125ParseGrade(input.grade,g115MaxGrade(activity));const matches=data.activity_results.filter(r=>r.activity_id===activity.activity_id&&r.student_id===draft.studentId);if(matches.length>1)throw Error('Hay resultados duplicados para este alumno y actividad.');const old=matches[0]||null;if(g124Stable(old)!==g124Stable(draft.grade))throw Error('La calificación cambió después de abrir el asiento. Cierra y revisa el valor guardado.');const record={...(old||{}),result_id:old?.result_id||generateId('res'),activity_id:activity.activity_id,school_id:activity.school_id||group.school_id||'',group_id:draft.groupId,student_id:draft.studentId,grade,delivery_status:input.delivery||null,observation:old?.observation||'',created_at:old?.created_at||now,updated_at:now};tx.objectStore('activity_results').put(record);intended.grade=record;}receipts.actions.push(intended);tx.objectStore('settings').put({key:receiptKey,value:receipts});}catch(e){error=e;tx.abort();}};}});if(result.attendance&&g124Stable(await dbGet('attendance',result.attendance.attendance_id))!==g124Stable(result.attendance))throw Error('La asistencia cambió durante la verificación. Revisa el registro actual.');if(result.grade&&g124Stable(await dbGet('activity_results',result.grade.result_id))!==g124Stable(result.grade))throw Error('La nota cambió durante la verificación. Revisa el registro actual.');await refreshLocalCache();if(result.attendance&&document.getElementById('attendance-group-select')?.value===draft.groupId&&document.getElementById('attendance-date')?.value===draft.date)tempAttendanceState[draft.studentId]=result.attendance.attendance_status;return result;}
+ if(input.useGrade){const activity=data.activities.find(a=>a.activity_id===draft.activity.activity_id&&a.group_id===draft.groupId&&(a.status||'ACTIVE')==='ACTIVE');if(!activity||g124Stable(activity)!==g124Stable(draft.activity))throw Error('La actividad cambió. Cierra y revisa de nuevo la captura.');if(data.academic_closures.some(c=>c.group_id===draft.groupId&&c.trimester===(activity.trimester||'T1')&&c.status==='CLOSED'))throw Error('El trimestre está cerrado. Reábrelo desde el módulo de evaluación antes de modificar la nota.');const grade=g125ParseGrade(input.grade,g115MaxGrade(activity));const matches=data.activity_results.filter(r=>r.activity_id===activity.activity_id&&r.student_id===draft.studentId);if(matches.length>1)throw Error('Hay resultados duplicados para este alumno y actividad.');const old=matches[0]||null;if(g124Stable(old)!==g124Stable(draft.grade))throw Error('La calificación cambió después de abrir el asiento. Cierra y revisa el valor guardado.');const record={...(old||{}),result_id:old?.result_id||generateId('res'),activity_id:activity.activity_id,school_id:activity.school_id||group.school_id||'',group_id:draft.groupId,student_id:draft.studentId,grade,delivery_status:input.delivery||null,observation:old?.observation||'',created_at:old?.created_at||now,updated_at:now};tx.objectStore('activity_results').put(record);intended.grade=record;}receipts.actions.push(intended);tx.objectStore('settings').put({key:receiptKey,value:receipts});}catch(e){error=e;tx.abort();}};}});if(result.attendance&&g124Stable(await dbGet('attendance',result.attendance.attendance_id))!==g124Stable(result.attendance))throw Error('La asistencia cambió durante la verificación. Revisa el registro actual.');if(result.grade&&g124Stable(await dbGet('activity_results',result.grade.result_id))!==g124Stable(result.grade))throw Error('La nota cambió durante la verificación. Revisa el registro actual.');await refreshLocalCache();if(result.attendance&&document.getElementById('attendance-group-select')?.value===draft.groupId&&document.getElementById('attendance-date')?.value===draft.date)tempAttendanceState[draft.studentId]=result.attendance.attendance_status;return result;}
 async function g125Save(){if(g125Saving||g116Busy||!g125Draft)return;const draft=structuredClone(g125Draft),input={attendance:document.getElementById('g125-attendance').value,reason:document.getElementById('g125-reason').value,useGrade:document.getElementById('g125-use-grade').checked,grade:document.getElementById('g125-grade').value,delivery:document.getElementById('g125-delivery').value};g125Saving=true;let saved=false;document.getElementById('g125-error').textContent='';document.querySelectorAll('#modal-g125-academic button,#modal-g125-academic input,#modal-g125-academic select').forEach(e=>e.disabled=true);try{await g116Action(async()=>{try{await g125Write(draft,input);saved=true;}catch(e){document.getElementById('g125-error').textContent=e.message;throw e;}});if(saved){g125Draft=null;closeModal('modal-g125-academic');g116Notice('Asistencia y/o calificación guardadas y verificadas para el alumno.');}}finally{g125Saving=false;document.querySelectorAll('#modal-g125-academic button,#modal-g125-academic input,#modal-g125-academic select').forEach(e=>e.disabled=false);g125ToggleFields();}}
 const g125OriginalRender=g122Render;g122Render=function(){g125OriginalRender();const {groupId}=g116Context(),plan=g122Plan(groupId),active=new Set(g116Roster(groupId).map(s=>s.student_id));document.querySelectorAll('#g122-map .g122-seat').forEach((card,index)=>{const id=plan?.seats?.[index];if(!active.has(id))return;const button=document.createElement('button');button.type='button';button.className='g116-btn secondary g116-no-project';button.dataset.g116Write='';button.dataset.g125Student=id;button.textContent='Asistencia / calificación';button.onclick=()=>g125Open(index);card.appendChild(button);});};
 {const style=document.createElement('style');style.textContent='#modal-g125-academic{position:fixed;inset:0;z-index:150;background:#14221bbb;align-items:center;justify-content:center;padding:16px}#modal-g125-academic fieldset{border:1px solid #d9e1da;border-radius:12px;padding:12px;margin:14px 0}#modal-g125-academic legend{font-size:13px;font-weight:700;padding:0 6px}#modal-g125-academic label:not(.g125-check){display:flex;flex-direction:column;gap:6px;font-size:12px;margin:10px 0}#modal-g125-academic select,#modal-g125-academic input[type=text]{padding:10px;border:1px solid #b6c7bc;border-radius:9px;background:white;min-width:0;max-width:100%;font:inherit}.g125-check{display:flex;align-items:center;gap:10px;font-size:13px}.g125-grade-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}#g125-error:empty{display:none}#g125-error{padding:10px;margin:12px 0}@media(max-width:460px){.g125-grade-fields{grid-template-columns:1fr}}';document.head.appendChild(style);}
@@ -19382,7 +19525,7 @@ function g128Compare(backup,snapshot){
       const group=groups.get(groupId),sourceGroup=sourceGroups.get(groupId);
       const sourceActivity=store==='activity_results'?sourceActivities.get(incoming.activity_id):null;
       const activityLabel=store==='activity_results'?g348ActivityLabel(activity,sourceActivity,incoming.activity_id):'';
-      let reason='';if(!identity)reason='El registro no tiene una identidad completa.';else if(primary&&restoreCompositeKey(primary,fields)!==identity)reason='El identificador corresponde a otro registro local.';else if(!student||!group)reason='Falta el alumno o el grupo en este dispositivo.';else if(student.group_id!==groupId)reason='El alumno pertenece a otro grupo local.';else if(group.status==='ARCHIVED')reason='El grupo está archivado.';else if(sourceGroup?.school_year&&group.school_year&&sourceGroup.school_year!==group.school_year)reason='El ciclo escolar del grupo es diferente.';else if(store==='attendance'&&(!g125DateValid(incoming.attendance_date)||!['P','R','F','FJ','RJ','SA'].includes(incoming.attendance_status)))reason='La fecha o el estado de asistencia no son válidos.';else if(store==='activity_results'){if(!activity||(activity.status||'ACTIVE')!=='ACTIVE')reason='Falta la actividad o está archivada.';else if(incoming.group_id&&incoming.group_id!==activity.group_id)reason='La actividad y el grupo del archivo no coinciden.';else if(sourceActivity&&(sourceActivity.trimester!==activity.trimester||g115MaxGrade(sourceActivity)!==g115MaxGrade(activity)))reason='La actividad tiene otro trimestre o escala en el archivo.';else if(tempGradebookState.has(gradeResultKey(incoming.activity_id,incoming.student_id)))reason='Hay una calificación sin guardar en el cuaderno.';else if(snapshot.academic_closures.some(c=>c.group_id===groupId&&c.trimester===activity.trimester&&c.status==='CLOSED'))reason='El trimestre está cerrado.';else{const grade=g128Meaning(store,incoming).grade;if(incoming.grade!==null&&incoming.grade!==undefined&&incoming.grade!==''&&!['number','string'].includes(typeof incoming.grade))reason='El formato de la calificación no es válido.';if(grade!==null&&(!Number.isFinite(grade)||grade<0||grade>g115MaxGrade(activity)))reason='La calificación está fuera de la escala local.';if(!['','AT','TA','SE','JU'].includes(incoming.delivery_status||''))reason='El estado de entrega no es válido.';}}if(!reason&&store==='attendance'&&g128AttendanceDraftChanged(incoming,existing))reason='Hay un cambio de asistencia sin guardar para este alumno y fecha.';const kind=reason?'blocked':!existing?'new':g124Stable(g128Meaning(store,existing))===g124Stable(g128Meaning(store,incoming))?'same':'different';const displayStudent=student||sourceStudents.get(incoming.student_id),studentLabel=g350StudentLabel(displayStudent,incoming.student_id);rows.push({key:store+'::'+identity,store,pk:existing?.[key]||incoming[key],incoming:structuredClone(incoming),existing:structuredClone(existing),groupId,trimester:g347GradeTrimester(sourceActivity,activity),activityLabel,studentLabel,studentNumber:displayStudent?.student_number,kind,reason,label:studentLabel+' · '+(group?formatGradeDisplay(group.grade,group.group_name):groupId||'')+' · '+(store==='attendance'?incoming.attendance_date:activityLabel)});}}return rows;}
+      let reason='';if(!identity)reason='El registro no tiene una identidad completa.';else if(primary&&restoreCompositeKey(primary,fields)!==identity)reason='El identificador corresponde a otro registro local.';else if(!student||!group)reason='Falta el alumno o el grupo en este dispositivo.';else if(student.group_id!==groupId)reason='El alumno pertenece a otro grupo local.';else if(group.status==='ARCHIVED')reason='El grupo está archivado.';else if(sourceGroup?.school_year&&group.school_year&&sourceGroup.school_year!==group.school_year)reason='El ciclo escolar del grupo es diferente.';else if(store==='attendance'&&(!g125DateValid(incoming.attendance_date)||!['P','R','F','FJ','RJ','SA'].includes(incoming.attendance_status)))reason='La fecha o el estado de asistencia no son válidos.';else if(store==='activity_results'){if(!activity||(activity.status||'ACTIVE')!=='ACTIVE')reason='Falta la actividad o está archivada.';else if(incoming.group_id&&incoming.group_id!==activity.group_id)reason='La actividad y el grupo del archivo no coinciden.';else if(sourceActivity&&(sourceActivity.trimester!==activity.trimester||g115MaxGrade(sourceActivity)!==g115MaxGrade(activity)))reason='La actividad tiene otro trimestre o escala en el archivo.';else if(tempGradebookState.has(gradeResultKey(incoming.activity_id,incoming.student_id)))reason='Hay una calificación sin guardar en el cuaderno.';else if(snapshot.academic_closures.some(c=>c.group_id===groupId&&c.trimester===(activity.trimester||'T1')&&c.status==='CLOSED'))reason='El trimestre está cerrado.';else{const grade=g128Meaning(store,incoming).grade;if(incoming.grade!==null&&incoming.grade!==undefined&&incoming.grade!==''&&!['number','string'].includes(typeof incoming.grade))reason='El formato de la calificación no es válido.';if(grade!==null&&(!Number.isFinite(grade)||grade<0||grade>g115MaxGrade(activity)))reason='La calificación está fuera de la escala local.';if(!['','AT','TA','SE','JU'].includes(incoming.delivery_status||''))reason='El estado de entrega no es válido.';}}if(!reason&&store==='attendance'&&g128AttendanceDraftChanged(incoming,existing))reason='Hay un cambio de asistencia sin guardar para este alumno y fecha.';const kind=reason?'blocked':!existing?'new':g124Stable(g128Meaning(store,existing))===g124Stable(g128Meaning(store,incoming))?'same':'different';const displayStudent=student||sourceStudents.get(incoming.student_id),studentLabel=g350StudentLabel(displayStudent,incoming.student_id);rows.push({key:store+'::'+identity,store,pk:existing?.[key]||incoming[key],incoming:structuredClone(incoming),existing:structuredClone(existing),groupId,trimester:g347GradeTrimester(sourceActivity,activity),activityLabel,studentLabel,studentNumber:displayStudent?.student_number,kind,reason,label:studentLabel+' · '+(group?formatGradeDisplay(group.grade,group.group_name):groupId||'')+' · '+(store==='attendance'?incoming.attendance_date:activityLabel)});}}return rows;}
 function g128Value(row,record){if(!record)return 'Sin registro';if(row.store==='attendance')return record.attendance_status+(record.justification_reason?' · '+record.justification_reason:'')+(record.note?' · '+record.note:'');return (record.grade===null||record.grade===undefined||record.grade===''?'Sin calificación':record.grade)+' · '+(record.delivery_status||'Sin estado')+(record.observation?' · '+record.observation:'');}
 async function g128Open(backup,source){if(g128Busy)return;const parsed=structuredClone(backup),snapshot=await g124Snapshot();if(source&&!source.isCurrent())return;const rows=g128Compare(parsed,snapshot);if(g359Paused&&!g359ConfirmDiscard())return;g359SetPaused(false);g128Model={source,id:generateId('reconcile'),backup:parsed,rows};g332Open(snapshot,parsed.records);g128SetupFilters(rows,snapshot,parsed);g128SetReview(null);g128Selected.clear();g128Limit=100;g352ResetFilters('changes',source?.recordType||'all');document.getElementById('g353-order').value='';document.getElementById('g128-error').textContent='';document.getElementById('g128-source').textContent='Respaldo creado: '+(parsed.created_at||'Sin fecha')+' · Origen: '+(parsed.sync_meta?.source_device_label||'Sin etiqueta de dispositivo')+'.';g128UpdateSummary(rows);document.getElementById('g339-status').textContent='';closeModal('modal-confirm-restore');openModal('modal-g128-reconcile');g128RenderRows();document.getElementById('g128-search').focus();}
 function g128UpdateSummary(rows){
@@ -21379,11 +21522,11 @@ async function g219Check(){if(g219Busy||g116Busy)return false;const {groupId,dat
 const g219Panel=document.createElement('details');g219Panel.id='g219-participation-audit';g219Panel.innerHTML='<summary>Comprobar participaciones guardadas</summary><p>Relee las participaciones del grupo y alcance elegidos arriba. Revisa los totales y que cada intervención de equipo tenga una participación por integrante. No cambia registros ni asigna notas.</p><button id="g219-check" type="button">Comprobar participaciones guardadas</button><p id="g219-status" role="status" aria-live="polite"></p><div id="g219-results"></div>';document.getElementById('g117-save-caption').after(g219Panel);document.getElementById('g219-check').onclick=g219Check;const g219OriginalParticipation=g117RenderParticipation;g117RenderParticipation=function(...args){const result=g219OriginalParticipation(...args);if(!g219Busy)g219Clear();return result;};
 g131Topics.push({id:'stored-participation-check',title:'Releer las participaciones guardadas',intro:'El aula interactiva permite comprobar los totales guardados y sus intervenciones de equipo.',steps:['Selecciona el grupo y el alcance Fecha seleccionada o Todas las fechas.','Abre Comprobar participaciones guardadas y pulsa el botón.','Revisa los totales, la coincidencia con los datos cargados y las posibles incidencias. No vuelvas a sumar participaciones para intentar reparar un aviso.'],note:'La comprobación no modifica registros. Una lectura correcta no prueba por sí sola que se haya cerrado y reabierto el navegador.',tags:'participaciones guardadas comprobar equipo integrantes totales indexeddb',related:['participation-retry-check','manual-participation-retry']});
 </script><script id="g220-grade-batch-module">/* Validate the full pending batch before any grade write. */
-function g220DraftIssues(drafts,data){const issues=[],pairs=new Set();for(const draft of drafts){if(!draft?.activity_id||!draft?.student_id){issues.push('Hay un borrador sin referencia de alumno o actividad.');continue;}const activity=data.activities.find(a=>a.activity_id===draft.activity_id),student=data.students.find(s=>s.student_id===draft.student_id),pair=JSON.stringify([draft.activity_id,draft.student_id]);if(pairs.has(pair))issues.push('Hay dos borradores para el mismo alumno y actividad.');pairs.add(pair);if(!activity||!student){issues.push('Una actividad o alumno del borrador ya no está disponible.');continue;}const group=data.groups.find(g=>g.group_id===activity.group_id);if(!group||group.status==='ARCHIVED'||(activity.status||'ACTIVE')!=='ACTIVE'||(student.status||'ACTIVE')!=='ACTIVE'||student.group_id!==activity.group_id){issues.push('Revisa el grupo y el estado de '+student.full_name+' antes de guardar.');continue;}if((data.activity_results||[]).filter(r=>r.activity_id===draft.activity_id&&r.student_id===draft.student_id).length>1)issues.push('Hay resultados duplicados para '+student.full_name+'. Revisa los registros antes de guardar.');const grade=draft.grade===null||draft.grade===undefined||draft.grade===''?null:Number(draft.grade);if(grade!==null&&(!Number.isFinite(grade)||grade<0||grade>g115MaxGrade(activity)))issues.push('Calificación fuera de escala para '+student.full_name+'.');}return issues;}
+function g220DraftIssues(drafts,data){const issues=[],pairs=new Set();for(const draft of drafts){if(!draft?.activity_id||!draft?.student_id){issues.push('Hay un borrador sin referencia de alumno o actividad.');continue;}const activity=data.activities.find(a=>a.activity_id===draft.activity_id),student=data.students.find(s=>s.student_id===draft.student_id),pair=JSON.stringify([draft.activity_id,draft.student_id]);if(pairs.has(pair))issues.push('Hay dos borradores para el mismo alumno y actividad.');pairs.add(pair);if(!activity||!student){issues.push('Una actividad o alumno del borrador ya no está disponible.');continue;}const group=data.groups.find(g=>g.group_id===activity.group_id);if(!group||group.status==='ARCHIVED'||(activity.status||'ACTIVE')!=='ACTIVE'||(student.status||'ACTIVE')!=='ACTIVE'||student.group_id!==activity.group_id){issues.push('Revisa el grupo y el estado de '+student.full_name+' antes de guardar.');continue;}if(getTrimesterClosure(activity.group_id,activity.trimester,data.academic_closures||[])){issues.push('El trimestre '+(activity.trimester||'T1')+' está cerrado. Reábrelo antes de guardar calificaciones o entregas.');continue;}if((data.activity_results||[]).filter(r=>r.activity_id===draft.activity_id&&r.student_id===draft.student_id).length>1)issues.push('Hay resultados duplicados para '+student.full_name+'. Revisa los registros antes de guardar.');const grade=draft.grade===null||draft.grade===undefined||draft.grade===''?null:Number(draft.grade);if(grade!==null&&(!Number.isFinite(grade)||grade<0||grade>g115MaxGrade(activity)))issues.push('Calificación fuera de escala para '+student.full_name+'.');}return issues;}
 g131Topics.push({id:'grade-batch-validation',title:'Comprobar la captura antes de guardar',intro:'El cuaderno revisa todas las referencias y escalas de los borradores antes de comenzar a guardarlos.',steps:['Captura notas de varios dígitos y decimales. Cero es una nota; un campo vacío no equivale a cero.','Si una actividad o alumno cambió de grupo, quedó inactivo o tiene resultados duplicados, revisa el aviso antes de guardar.','Tras guardar se comprueban la nota, el estado de entrega y la observación. Ante una diferencia, el borrador se conserva.'],note:'Las filas no se reconstruyen mientras escribes. La revisión previa usa los datos cargados y no sustituye la comprobación en tu navegador.',tags:'calificaciones guardar observación grupo duplicados escala borradores',related:['grade-keyboard-entry','save-status']});
 </script><script id="g221-atomic-grade-module">/* Validate and commit a complete grade batch inside one transaction. */
 function g221Plan(drafts,data,now){const issues=g220DraftIssues(drafts,data);if(issues.length)throw Error(issues.join(' '));const records=[],deletes=[],intended=[];for(const draft of drafts){const activity=data.activities.find(a=>a.activity_id===draft.activity_id),student=data.students.find(s=>s.student_id===draft.student_id),group=data.groups.find(g=>g.group_id===activity.group_id),existing=data.activity_results.find(r=>r.activity_id===draft.activity_id&&r.student_id===draft.student_id),grade=draft.grade===null||draft.grade===undefined||draft.grade===''?null:Number(draft.grade),delivery=draft.delivery_status===null||draft.delivery_status===undefined||draft.delivery_status===''?null:draft.delivery_status,observation=draft.observation??'';if(typeof observation!=='string'||delivery!==null&&typeof delivery!=='string')throw Error('Revisa el texto de observación o el estado de entrega.');const empty=grade===null&&delivery===null&&!observation.trim();if(empty){if(existing)deletes.push(existing.result_id);intended.push({activity_id:draft.activity_id,student_id:draft.student_id,empty:true});continue;}records.push({result_id:existing?.result_id||draft.result_id||generateId('res'),activity_id:draft.activity_id,school_id:activity.school_id||student.school_id||group?.school_id||'',group_id:activity.group_id,student_id:draft.student_id,delivery_status:delivery,grade,observation,created_at:existing?.created_at||draft.created_at||now,updated_at:now});const record=records[records.length-1];intended.push({activity_id:draft.activity_id,student_id:draft.student_id,empty:false,grade,delivery_status:delivery,observation,result_id:record.result_id,group_id:record.group_id,school_id:record.school_id,created_at:record.created_at});}const ids=new Set();for(const record of records){if(ids.has(record.result_id)||data.activity_results.some(saved=>saved.result_id===record.result_id&&(saved.activity_id!==record.activity_id||saved.student_id!==record.student_id)))throw Error('Un identificador de resultado pertenece a otra captura. Revisa el lote antes de guardar.');ids.add(record.result_id);}return {records,deletes,intended};}
-async function g221Commit(drafts){const reference=g223Context(drafts,localData),referenceResults=g224Baseline(drafts,localData.activity_results||[]);const db=await openDatabase();return new Promise((resolve,reject)=>{const names=['activities','students','groups','activity_results'],tx=db.transaction(names,'readwrite'),data={};let pending=names.length,plan,failure;tx.oncomplete=()=>resolve(plan);tx.onabort=()=>reject(failure||tx.error||Error('Lote cancelado; no se guardó ningún cambio.'));tx.onerror=()=>{};for(const name of names){const req=tx.objectStore(name).getAll();req.onsuccess=()=>{data[name]=req.result||[];if(--pending)return;try{g223Assert(reference,drafts,data);g224Assert(referenceResults,drafts,data.activity_results);plan=g221Plan(drafts,data,new Date().toISOString());const store=tx.objectStore('activity_results');for(const id of plan.deletes)store.delete(id);for(const record of plan.records)store.put(record);}catch(error){failure=error;tx.abort();}};}});}
+async function g221Commit(drafts){const reference=g223Context(drafts,localData),referenceResults=g224Baseline(drafts,localData.activity_results||[]);const db=await openDatabase();return new Promise((resolve,reject)=>{const names=['activities','students','groups','activity_results','academic_closures'],tx=db.transaction(names,'readwrite'),data={};let pending=names.length,plan,failure;tx.oncomplete=()=>resolve(plan);tx.onabort=()=>reject(failure||tx.error||Error('Lote cancelado; no se guardó ningún cambio.'));tx.onerror=()=>{};for(const name of names){const req=tx.objectStore(name).getAll();req.onsuccess=()=>{data[name]=req.result||[];if(--pending)return;try{g223Assert(reference,drafts,data);g224Assert(referenceResults,drafts,data.activity_results);plan=g221Plan(drafts,data,new Date().toISOString());const store=tx.objectStore('activity_results');for(const id of plan.deletes)store.delete(id);for(const record of plan.records)store.put(record);}catch(error){failure=error;tx.abort();}};}});}
 g131Topics.push({id:'atomic-grade-batch',title:'Guardar el lote completo de calificaciones',intro:'El cuaderno guarda las capturas pendientes como un único lote y vuelve a leerlas antes de borrar los borradores.',steps:['Revisa notas, estados de entrega y observaciones de las capturas pendientes.','Pulsa Guardar cambios. Se validan de nuevo los alumnos, actividades, grupos y escalas dentro de la transacción.','Si falla una escritura se cancela el lote. Si el lote se guardó pero falla la verificación, conserva los borradores y vuelve a comprobar antes de salir.'],note:'Cero, decimales, identificadores y fechas de creación existentes se conservan. Una captura completamente vacía elimina únicamente el resultado correspondiente al alumno y actividad.',tags:'calificaciones lote transacción guardar atómico borradores error',related:['grade-batch-validation','save-status']});
 
 </script><script id="g222-grade-readback-module">/* Verify exact grade identities as well as the requested visible values. */
