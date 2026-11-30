@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G389 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G394 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -886,7 +886,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
           </div>
 
           <div class="bg-white rounded-3xl border border-[#d9e1da] p-4 mb-5">
-            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
               <div>
                 <label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Prioridad</label>
                 <select id="pending-filter-priority" class="w-full rounded-xl border border-[#c7d3c8] p-2.5 text-sm" onchange="renderPendingStats()">
@@ -900,16 +900,35 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
                 </select>
               </div>
               <div>
+                <label for="pending-filter-school" class="block text-xs font-bold uppercase text-[#66767a] mb-1">Escuela</label>
+                <select id="pending-filter-school" class="w-full rounded-xl border border-[#c7d3c8] p-2.5 text-sm" aria-controls="pending-filter-shift pending-filter-group pending-list" onchange="renderPendingStats()">
+                  <option value="">Todas las escuelas</option>
+                </select>
+              </div>
+              <div>
+                <label for="pending-filter-shift" class="block text-xs font-bold uppercase text-[#66767a] mb-1">Turno</label>
+                <select id="pending-filter-shift" class="w-full rounded-xl border border-[#c7d3c8] p-2.5 text-sm" aria-controls="pending-list" onchange="renderPendingStats()">
+                  <option value="">Todos los turnos</option>
+                </select>
+              </div>
+              <div>
                 <label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Grupo</label>
                 <select id="pending-filter-group" class="w-full rounded-xl border border-[#c7d3c8] p-2.5 text-sm" onchange="renderPendingStats()"><option value="ALL">Todos los grupos</option></select>
               </div>
               <div>
-                <label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Buscar</label>
-                <input id="pending-filter-search" class="w-full rounded-xl border border-[#c7d3c8] p-2.5 text-sm" placeholder="Alumno, actividad, grupo o turno" oninput="renderPendingStats()">
+                <label for="pending-filter-search" class="block text-xs font-bold uppercase text-[#66767a] mb-1">Buscar</label>
+                <input id="pending-filter-search" class="w-full rounded-xl border border-[#c7d3c8] p-2.5 text-sm" placeholder="Alumno, actividad, grupo, escuela o turno" oninput="renderPendingStats()">
               </div>
             </div>
           </div>
 
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <p id="pending-filter-results" class="text-sm text-[#526267]" role="status"></p>
+            <div class="flex flex-wrap gap-2">
+              <button id="pending-export-visible" type="button" class="rounded-xl border border-[#145b4b] px-4 py-2 text-sm font-semibold text-[#145b4b] disabled:opacity-50" onclick="downloadVisiblePendingCSV()" disabled>Descargar pendientes visibles (CSV)</button>
+              <button id="pending-print-visible" type="button" class="rounded-xl border border-[#145b4b] px-4 py-2 text-sm font-semibold text-[#145b4b] disabled:opacity-50" onclick="printVisiblePending()" disabled>Imprimir pendientes visibles / PDF</button>
+            </div>
+          </div>
           <div id="pending-list" class="space-y-3"></div>
         </section>
 
@@ -12593,15 +12612,29 @@ function renderSchedule() {
       w.document.close(); setTimeout(()=>w.print(),250);
     }
 
-    function populatePendingGroupFilter() {
-      const sel = document.getElementById('pending-filter-group');
-      if (!sel) return;
-      const current = sel.value || 'ALL';
+    function populatePendingFilters(schools) {
       const groups = getActiveCycleGroups();
-      const schools = new Map(localData.schools.map(school => [school.school_id, school]));
-      renderSelectOptions(sel, [['ALL', 'Todos los grupos'], ...groups.map(group =>
-        [group.group_id, formatGroupLabelWithShift(group, schools.get(group.school_id))])]);
-      sel.value = groups.some(g => g.group_id === current) ? current : 'ALL';
+      const schoolSelect = document.getElementById('pending-filter-school');
+      const selectedSchool = schoolSelect.value;
+      const schoolIds = [...new Set(groups.map(group => String(group.school_id ?? '')))].filter(id => schools.has(id));
+      const schoolOptions = schoolIds.map(id => [id, schools.get(id).school_name || "Escuela sin nombre"])
+        .sort((a, b) => a[1].localeCompare(b[1], 'es'));
+      renderSelectOptions(schoolSelect, [['', 'Todas las escuelas'], ...schoolOptions]);
+      schoolSelect.value = schoolIds.includes(selectedSchool) ? selectedSchool : '';
+
+      const shiftSelect = document.getElementById('pending-filter-shift');
+      const selectedShift = shiftSelect.value;
+      const schoolGroups = groups.filter(group => !schoolSelect.value || String(group.school_id ?? '') === schoolSelect.value);
+      const shifts = [...new Set(schoolGroups.map(group => groupShiftBadge(group.shift)[1]))].sort((a, b) => a.localeCompare(b, 'es'));
+      renderSelectOptions(shiftSelect, [['', 'Todos los turnos'], ...shifts.map(shift => [shift, shift])]);
+      shiftSelect.value = shifts.includes(selectedShift) ? selectedShift : '';
+
+      const groupSelect = document.getElementById('pending-filter-group');
+      const selectedGroup = groupSelect.value;
+      const availableGroups = schoolGroups.filter(group => !shiftSelect.value || groupShiftBadge(group.shift)[1] === shiftSelect.value);
+      renderSelectOptions(groupSelect, [['ALL', 'Todos los grupos'], ...availableGroups.map(group =>
+        [group.group_id, formatGroupLabelWithShift(group, schools.get(String(group.school_id ?? '')))])]);
+      groupSelect.value = availableGroups.some(group => group.group_id === selectedGroup) ? selectedGroup : 'ALL';
     }
 
     function getAcademicPendingItems() {
@@ -12787,8 +12820,103 @@ function renderSchedule() {
       }, 0);
     }
 
+    function pendingPriorityLabel(priority) {
+      return {HIGH:'Alta', MEDIUM:'Media', LOW:'Informativa'}[priority] || priority || '';
+    }
+
+    function getFilteredAcademicPendingItems(items, schools) {
+      const priority = document.getElementById('pending-filter-priority')?.value || 'ALL';
+      const type = document.getElementById('pending-filter-type')?.value || 'ALL';
+      const groupId = document.getElementById('pending-filter-group')?.value || 'ALL';
+      const selectedSchool = document.getElementById('pending-filter-school').value;
+      const selectedShift = document.getElementById('pending-filter-shift').value;
+      const query = (document.getElementById('pending-filter-search')?.value || '').trim().toLowerCase();
+      const groupsById = new Map(localData.groups.map(group => [group.group_id, group]));
+      return items
+        .filter(item => (priority === 'ALL' || item.priority === priority)
+          && (type === 'ALL' || item.type === type) && (groupId === 'ALL' || item.group_id === groupId))
+        .map(item => {
+          const group = groupsById.get(item.group_id);
+          const schoolId = String(group?.school_id ?? '');
+          return {item, group, schoolId, schoolName: schools.get(schoolId)?.school_name,
+            shift: item.group_id ? groupShiftBadge(group?.shift) : null};
+        })
+        .filter(({item, schoolId, schoolName, shift}) => (!selectedSchool || schoolId === selectedSchool)
+          && (!selectedShift || shift?.[1] === selectedShift)
+          && (!query || [item.search, shift?.[1], schoolName].filter(Boolean).join(' ').toLowerCase().includes(query)));
+    }
+
+    function downloadVisiblePendingCSV() {
+      const schools = new Map(localData.schools.map(school => [String(school.school_id), school]));
+      const filtered = getFilteredAcademicPendingItems(getAcademicPendingItems(), schools);
+      if (!filtered.length) return showToast('No hay pendientes visibles para descargar.');
+      const students = new Map(localData.students.map(student => [student.student_id, student]));
+      const rows = [['Prioridad','Tipo','Pendiente','Alumno','Detalle','Escuela','Turno','Grupo','Asignatura','Fecha de referencia','Contexto']];
+      for (const {item, group, schoolName, shift} of filtered) {
+        rows.push([pendingPriorityLabel(item.priority), pendingTypeLabel(item.type), item.title,
+          students.get(item.student_id)?.full_name, item.detail, schoolName, shift?.[1],
+          group ? formatGradeDisplay(group.grade, group.group_name) : '', group?.subject, item.sort_date, item.meta]);
+      }
+      downloadCSV('pendientes_'+getLocalDateISO()+'.csv', rows.map(row => row.map(g140CsvCell)));
+    }
+
+    function printVisiblePendingHTML(filtered, date) {
+      const rows = filtered.map(({item, group, schoolName, shift}) => {
+        const groupLabel = group ? formatGradeDisplay(group.grade, group.group_name) : '';
+        const location = [schoolName, shift?.[1], groupLabel, group?.subject].filter(Boolean).join(' · ');
+        const priority = [pendingPriorityLabel(item.priority), pendingTypeLabel(item.type)].filter(Boolean).join(' · ');
+        return `<tr>
+          <td class="check"><span class="box"></span></td>
+          <td>${escapeHTML(priority)}</td>
+          <td><strong>${escapeHTML(item.title)}</strong><br>${escapeHTML(item.detail)}
+            ${item.meta ? '<br><small>' + escapeHTML(item.meta) + '</small>' : ''}</td>
+          <td>${escapeHTML(location)}</td>
+          <td>${escapeHTML(formatLocalDateDisplay(item.sort_date))}</td>
+        </tr>`;
+      }).join('');
+      const count = filtered.length + (filtered.length === 1 ? ' pendiente' : ' pendientes');
+      return `<!doctype html>
+        <html lang="es-MX"><head><meta charset="utf-8"><title>Pendientes visibles</title>
+        <style>
+          @page { margin: 12mm; }
+          body { font: 11px Arial,sans-serif; color: #172226; }
+          h1 { font-size: 20px; margin: 0 0 6px; }
+          p { margin: 0 0 14px; }
+          table { width: 100%; border-collapse: collapse; }
+          thead { display: table-header-group; }
+          tr { break-inside: avoid; }
+          th, td { border: 1px solid #aebbb4; padding: 5px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+          th { background: #edf5f0; }
+          .check { text-align: center; }
+          .box { display: inline-block; width: 10px; height: 10px; border: 1px solid #172226; }
+        </style></head><body><h1>Pendientes visibles</h1>
+        <p>${escapeHTML(date)} · ${escapeHTML(count)}</p>
+        <table><thead><tr><th>Revisado</th><th>Prioridad y tipo</th><th>Pendiente</th><th>Escuela, turno y grupo</th><th>Fecha de referencia</th></tr></thead>
+        <tbody>${rows}</tbody></table></body></html>`;
+    }
+
+    function printVisiblePending() {
+      const schools = new Map(localData.schools.map(school => [String(school.school_id), school]));
+      const filtered = getFilteredAcademicPendingItems(getAcademicPendingItems(), schools);
+      if (!filtered.length) return showToast('No hay pendientes visibles para imprimir.');
+      document.getElementById('pending-print-frame')?.remove();
+      const frame = document.createElement('iframe');
+      frame.id = 'pending-print-frame';
+      frame.title = 'Impresión de pendientes visibles';
+      frame.style.cssText = 'position:fixed;left:-10000px;width:1px;height:1px;border:0';
+      frame.onload = () => {
+        frame.onload = null;
+        frame.contentWindow.addEventListener('afterprint', () => frame.remove(), {once:true});
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+      };
+      frame.srcdoc = printVisiblePendingHTML(filtered, formatLocalDateDisplay(getLocalDateISO()));
+      document.body.appendChild(frame);
+    }
+
     function renderPendingStats() {
-      populatePendingGroupFilter();
+      const schools = new Map(localData.schools.map(school => [String(school.school_id), school]));
+      populatePendingFilters(schools);
       const items = getAcademicPendingItems();
       const attendanceCount = items.filter(x => x.type === 'ATTENDANCE').length;
       const actCount = items.filter(x => x.type === 'DELIVERY' || x.type === 'GRADE' || x.type === 'JOURNAL').length;
@@ -12800,16 +12928,11 @@ function renderSchedule() {
       const obsEl = document.getElementById('pending-obs-count'); if (obsEl) obsEl.innerText = String(overdueFollow);
       const planEl = document.getElementById('pending-plans-count'); if (planEl) planEl.innerText = String(upcoming);
 
-      const priority = document.getElementById('pending-filter-priority')?.value || 'ALL';
-      const type = document.getElementById('pending-filter-type')?.value || 'ALL';
-      const groupId = document.getElementById('pending-filter-group')?.value || 'ALL';
-      const query = (document.getElementById('pending-filter-search')?.value || '').trim().toLowerCase();
-      const groupsById = new Map(localData.groups.map(group => [group.group_id, group]));
-      const filtered = items
-        .filter(item => (priority === 'ALL' || item.priority === priority)
-          && (type === 'ALL' || item.type === type) && (groupId === 'ALL' || item.group_id === groupId))
-        .map(item => ({item, shift: item.group_id ? groupShiftBadge(groupsById.get(item.group_id)?.shift) : null}))
-        .filter(({item, shift}) => !query || [item.search, shift?.[1]].filter(Boolean).join(' ').toLowerCase().includes(query));
+      const filtered = getFilteredAcademicPendingItems(items, schools);
+      document.getElementById('pending-filter-results').textContent = filtered.length === 1
+        ? '1 pendiente mostrado' : filtered.length + ' pendientes mostrados';
+      document.getElementById('pending-export-visible').disabled = !filtered.length;
+      document.getElementById('pending-print-visible').disabled = !filtered.length;
       const container = document.getElementById('pending-list');
       if (!container) return;
       if (!filtered.length) {
@@ -12817,11 +12940,10 @@ function renderSchedule() {
         lucide.createIcons(); return;
       }
       const priorityClasses = {HIGH:'bg-red-50 text-red-700 border-red-200',MEDIUM:'bg-amber-50 text-amber-800 border-amber-200',LOW:'bg-emerald-50 text-emerald-700 border-emerald-200'};
-      const priorityLabels = {HIGH:'Alta',MEDIUM:'Media',LOW:'Informativa'};
-      container.innerHTML = filtered.map(({item, shift}) => {
+      container.innerHTML = filtered.map(({item, shift, schoolName}) => {
         const [icon, label, tone] = shift || [];
         const badge = label ? `<span class="presentation-badge presentation-shift-${tone}">${icon ? '<span aria-hidden="true">' + icon + '</span>' : ''}${escapeHTML(label)}</span>` : '';
-        return `<article class="bg-white rounded-3xl border border-[#d9e1da] p-4 md:p-5"><div class="flex flex-col md:flex-row md:items-center justify-between gap-3"><div class="min-w-0"><div class="flex flex-wrap gap-2 mb-2"><span class="text-[11px] font-bold px-2.5 py-1 rounded-full border ${priorityClasses[item.priority]}">${priorityLabels[item.priority]}</span><span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">${escapeHTML(pendingTypeLabel(item.type))}</span>${badge}</div><h3 class="font-black text-[#172226]">${escapeHTML(item.title)}</h3><p class="text-sm text-[#445459] mt-1">${escapeHTML(item.detail)}</p><p class="text-xs text-[#66767a] mt-1">${escapeHTML(item.meta || '')}</p></div><button type="button" class="shrink-0 rounded-xl px-4 py-2.5 font-bold text-sm bg-[#145b4b] text-white" onclick="${item.action}">${escapeHTML(item.action_label)}</button></div></article>`;
+        return `<article class="bg-white rounded-3xl border border-[#d9e1da] p-4 md:p-5"><div class="flex flex-col md:flex-row md:items-center justify-between gap-3"><div class="min-w-0"><div class="flex flex-wrap gap-2 mb-2"><span class="text-[11px] font-bold px-2.5 py-1 rounded-full border ${priorityClasses[item.priority]}">${escapeHTML(pendingPriorityLabel(item.priority))}</span><span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">${escapeHTML(pendingTypeLabel(item.type))}</span>${badge}</div><h3 class="font-black text-[#172226]">${escapeHTML(item.title)}</h3><p class="text-sm text-[#445459] mt-1">${escapeHTML(item.detail)}</p><p class="text-xs text-[#66767a] mt-1">${escapeHTML([item.meta, schoolName].filter(Boolean).join(' · '))}</p></div><button type="button" class="shrink-0 rounded-xl px-4 py-2.5 font-bold text-sm bg-[#145b4b] text-white" onclick="${item.action}">${escapeHTML(item.action_label)}</button></div></article>`;
       }).join('');
       lucide.createIcons();
     }
@@ -18365,13 +18487,61 @@ const g120OriginalRenderRows=g119RenderRows;
 g119RenderRows=function(hostId){g120OriginalRenderRows(hostId);const host=document.getElementById(hostId);let charts=host.querySelector('[data-g120-charts]');if(!charts){charts=document.createElement('section');charts.dataset.g120Charts='';charts.className='g120-charts';host.querySelector('.g118-scroll').before(charts);}charts.innerHTML=g120ParticipationCharts(hostId);};
 const g120OriginalPrintHTML=g119PrintHTML;
 g119PrintHTML=function(hostId){const doc=new DOMParser().parseFromString(g120OriginalPrintHTML(hostId),'text/html'),style=doc.createElement('style');style.textContent=g120ChartCSS;doc.head.appendChild(style);const charts=doc.createElement('section');charts.className='g120-charts';charts.innerHTML=g120ParticipationCharts(hostId);charts.querySelectorAll('details').forEach(e=>e.open=true);doc.querySelector('table').before(charts);return '<!doctype html>'+doc.documentElement.outerHTML;};
-const g120ChartCSS='.g120-charts{margin:18px 0}.g120-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.g120-chart{background:#fff;border:1px solid #d9e1da;border-radius:14px;padding:14px;margin:10px 0;min-width:0;break-inside:avoid}.g120-chart h4{font-size:14px;font-weight:700;margin:0 0 8px}.g120-chart svg{display:block;width:100%;height:auto;min-width:420px}.g120-chart{overflow-x:auto}.g120-charts h3{font-size:20px;font-weight:700}.g120-charts p{font-size:12px;color:#58696e;margin:8px 0}.g120-charts summary{cursor:pointer;color:#145b4b;font-size:13px}@media(max-width:760px){.g120-grid{grid-template-columns:1fr}}@media print{.g120-grid{display:block}.g120-chart{overflow:visible}.g120-chart svg{min-width:0;width:100%}}';
+const g120ChartCSS='.g120-charts{margin:18px 0}.g120-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.g120-chart{background:#fff;border:1px solid #d9e1da;border-radius:14px;padding:14px;margin:10px 0;min-width:0;break-inside:avoid}.g120-chart h4{font-size:14px;font-weight:700;margin:0 0 8px}.g120-chart svg{display:block;width:100%;height:auto;min-width:420px}.g120-chart.g120-pie svg{min-width:0;max-width:410px;margin-inline:auto}.g120-chart{overflow-x:auto}.g120-charts h3{font-size:20px;font-weight:700}.g120-charts p{font-size:12px;color:#58696e;margin:8px 0}.g120-charts summary{cursor:pointer;color:#145b4b;font-size:13px}@media(max-width:760px){.g120-grid{grid-template-columns:1fr}}@media print{.g120-grid{display:block}.g120-chart{overflow:visible}.g120-chart svg{min-width:0;width:100%}}';
+function g120Pie(title, items, {note, totalLabel}) {
+  const total = items.reduce((sum, item) => sum + item.value, 0);
+  const number = new Intl.NumberFormat('es-MX');
+  const percent = new Intl.NumberFormat('es-MX', {style:'percent', maximumFractionDigits:1});
+  const height = 180 + items.length * 28;
+  let offset = 0;
+  const slices = items.filter(item => item.value > 0).map(item => {
+    const share = 100 * item.value / total;
+    const segment = `<circle cx="200" cy="78" r="57" fill="none" stroke="${item.color}" stroke-width="29"
+      pathLength="100" stroke-dasharray="${share} ${100 - share}" stroke-dashoffset="${-offset}"
+      transform="rotate(-90 200 78)" />`;
+    offset += share;
+    return segment;
+  }).join('');
+  const legend = items.map((item, index) => {
+    const y = 168 + index * 28;
+    return `<g>
+      <rect x="14" y="${y - 10}" width="12" height="12" rx="3" fill="${item.color}"/>
+      <text x="35" y="${y}" fill="#172226" font-size="15">${escapeHTML(item.label)}</text>
+      <text x="303" y="${y}" fill="#172226" font-weight="700" text-anchor="end" font-size="15">${number.format(item.value)}</text>
+      <text x="386" y="${y}" fill="#445459" text-anchor="end" font-size="15">${total ? percent.format(item.value / total) : '—'}</text>
+    </g>`;
+  }).join('');
+  const description = items.map(item => item.label + ': ' + number.format(item.value) + (total ? ' (' + percent.format(item.value / total) + ')' : '')).join('. ');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHTML(title + '. ' + description)}"
+      viewBox="0 0 400 ${height}" font-family="Arial, sans-serif">
+      <title>${escapeHTML(title)}</title>
+      <circle cx="200" cy="78" r="57" fill="none" stroke="#e5ece8" stroke-width="29"/>
+      ${slices}
+      <text x="200" y="79" text-anchor="middle" fill="#145b4b" font-size="30" font-weight="700">${number.format(total)}</text>
+      <text x="200" y="99" text-anchor="middle" fill="#445459" font-size="13">${escapeHTML(totalLabel)}</text>
+      ${legend}
+    </svg>`;
+  return g121AddChartActions('<article class="g120-chart g120-pie"><h4>'+escapeHTML(title)+'</h4>'+svg
+    +(total ? '' : '<p>Sin datos registrados para esta gráfica.</p>')+'<p>'+escapeHTML(note)+'</p></article>');
+}
 function g120AcademicCharts(){const host=document.getElementById('g120-academic-charts');if(!host)return;const type=document.getElementById('report-type-select')?.value,groupId=document.getElementById('report-group-select')?.value||activeGroupId,period=document.getElementById('report-trimester-select')?.value||'T1';host.hidden=!['GROUP','STUDENT','GLOBAL'].includes(type);if(host.hidden)return;let html='<h3>Gráficas del reporte académico</h3><p>Calificaciones del periodo '+escapeHTML(period==='ANNUAL'?'anual':period)+'. Los valores sin calificación se conservan como pendientes.</p>';
  if(type==='GLOBAL'){html+=g120Bars('Promedio por grupo',getFilteredGlobalReportGroups().map(g=>{
    const [shift, school] = reportGroupIdentity(g);
    return {label:[shift,formatGradeDisplay(g.grade,g.group_name),school,g.subject].filter(Boolean).join(' · '),value:getGroupAcademicAverage(g.group_id,period)};
  }).filter(r=>r.value!==null&&r.value!==undefined),{note:'Los grupos sin promedio no se grafican. Cada grupo conserva su escala de evaluación.'});}
- else{const sid=document.getElementById('report-student-select')?.value,students=localData.students.filter(s=>s.group_id===groupId&&s.status!=='INACTIVE'&&(type!=='STUDENT'||s.student_id===sid)),cfg=getEvaluationConfig(groupId),pass=Number(cfg.passing_grade??6);let pending=0,below=0,above=0;for(const s of students){const avg=period==='ANNUAL'?getAnnualAverageForStudent(s.student_id,groupId):getStudentTrimesterEvaluation(s.student_id,groupId,period,false).average;if(avg===null||avg===undefined||!Number.isFinite(Number(avg)))pending++;else if(Number(avg)>=pass)above++;else below++;}html+='<div class="g120-grid">'+g120Bars('Distribución de resultados',[{label:'Alcanza criterio',value:above},{label:'Requiere seguimiento',value:below},{label:'Sin calificación',value:pending}],{note:'Criterio de aprobación configurado: '+pass+'. Cantidad de alumnos.'});const ids=new Set(students.map(s=>s.student_id)),counts={P:0,R:0,F:0,FJ:0,RJ:0,SA:0};for(const a of localData.attendance.filter(a=>a.group_id===groupId&&ids.has(a.student_id)))if(a.attendance_status in counts)counts[a.attendance_status]++;html+=g120Bars('Registros de asistencia acumulados',Object.entries(counts).map(([label,value])=>({label,value})),{note:'Todas las fechas del grupo, independiente del trimestre. P: presente; R: retardo; F: falta; FJ/RJ: justificados; SA: salida anticipada.'})+'</div>';}
+ else{const sid=document.getElementById('report-student-select')?.value,students=localData.students.filter(s=>s.group_id===groupId&&s.status!=='INACTIVE'&&(type!=='STUDENT'||s.student_id===sid)),cfg=getEvaluationConfig(groupId),pass=Number(cfg.passing_grade??6);let pending=0,below=0,above=0;for(const s of students){const avg=period==='ANNUAL'?getAnnualAverageForStudent(s.student_id,groupId):getStudentTrimesterEvaluation(s.student_id,groupId,period,false).average;if(avg===null||avg===undefined||!Number.isFinite(Number(avg)))pending++;else if(Number(avg)>=pass)above++;else below++;}html+='<div class="g120-grid">'+g120Pie('Distribución de resultados',[
+   {label:'Alcanza criterio',value:above,color:'#16735e'},
+   {label:'Requiere seguimiento',value:below,color:'#b45309'},
+   {label:'Sin calificación',value:pending,color:'#64748b'}
+ ],{totalLabel:'Alumnos',note:'Criterio de aprobación configurado: '+pass+'.'});const ids=new Set(students.map(s=>s.student_id)),counts={P:0,R:0,F:0,FJ:0,RJ:0,SA:0};for(const a of localData.attendance.filter(a=>a.group_id===groupId&&ids.has(a.student_id)))if(a.attendance_status in counts)counts[a.attendance_status]++;const attendance = [
+   {label:'Presente',value:counts.P,color:'#16735e'},
+   {label:'Retardo',value:counts.R,color:'#b45309'},
+   {label:'Falta',value:counts.F,color:'#b54355'},
+   {label:'Falta justificada',value:counts.FJ,color:'#4f62a3'},
+   {label:'Retardo justificado',value:counts.RJ,color:'#7861ab'},
+   {label:'Salida anticipada',value:counts.SA,color:'#356c9e'}
+ ];
+ html+=g120Pie('Registros de asistencia acumulados',attendance,{totalLabel:'Registros',note:'Incluye todas las fechas registradas, independientemente del trimestre.'})+'</div>';}
  host.innerHTML=html;
 }
 const g120OriginalReports=renderReports;renderReports=function(){g120OriginalReports();g120AcademicCharts();};
@@ -18386,8 +18556,9 @@ function g121ResetFilters(hostId){g121ApplyFilter(hostId,{version:1,from:'',to:'
 const g121OriginalPanel=g118Panel;
 g118Panel=function(hostId,groupId,studentId=''){g121OriginalPanel(hostId,groupId,studentId);const host=document.getElementById(hostId);if(!host)return;const key=g121FilterKey(groupId,studentId);if(!host.querySelector('[data-g121-save]')){const bar=host.querySelector('.g118-toolbar');for(const [attr,label,fn] of [['data-g121-save','Guardar filtros',()=>g121SaveFilters(hostId)],['data-g121-reset','Limpiar filtros',()=>g121ResetFilters(hostId)],['data-g121-report','Descargar reporte completo',()=>g121ExportReport(hostId)]]){const button=document.createElement('button');button.type='button';button.setAttribute(attr,'');button.textContent=label;button.onclick=fn;bar.appendChild(button);}const status=document.createElement('p');status.dataset.g121Status='';status.setAttribute('role','status');bar.after(status);}if(host.dataset.g121Loaded!==key){host.dataset.g121Loaded=key;const saved=localData.settings?.[key];if(saved?.version===1){g121ApplyFilter(hostId,saved);host.querySelector('[data-g121-status]').textContent='Se recuperaron los filtros guardados para este reporte.';}}};
 const g121OriginalBars=g120Bars;
-g120Bars=function(title,items,options={}){const html=g121OriginalBars(title,items,options);if(!html.includes('<svg'))return html;return html.replace('</article>','<div class="g121-chart-actions no-print"><button type="button" onclick="g121ExportChart(this,\'png\')">Descargar PNG</button><button type="button" onclick="g121ExportChart(this,\'svg\')">Descargar SVG</button><span role="status"></span></div></article>');};
-function g121ChartSVG(card){const source=card.querySelector('svg');if(!source)throw Error('Esta gráfica no tiene datos.');const ns='http://www.w3.org/2000/svg',svg=source.cloneNode(true),box=source.viewBox.baseVal,width=box.width||720,height=box.height||200;svg.setAttribute('xmlns',ns);svg.setAttribute('viewBox','0 0 '+width+' '+(height+120));svg.setAttribute('width',width);svg.setAttribute('height',height+120);const nodes=[...svg.childNodes],group=document.createElementNS(ns,'g');group.setAttribute('transform','translate(0 110)');nodes.forEach(n=>group.appendChild(n));svg.appendChild(group);const bg=document.createElementNS(ns,'rect');bg.setAttribute('width','100%');bg.setAttribute('height','100%');bg.setAttribute('fill','white');svg.prepend(bg);const host=card.closest('[data-group]'),reportContext=host?.querySelector('[data-caption]')?.textContent||document.getElementById('report-context-line')?.textContent||'',gid=host?.dataset.group,schoolGroup=localData.groups.find(g=>g.group_id===gid),meta=schoolGroup?formatGradeDisplay(schoolGroup.grade,schoolGroup.group_name)+' · '+(schoolGroup.subject||''):'';const lines=[card.querySelector('h4')?.textContent||'Gráfica',meta,reportContext];lines.forEach((line,i)=>{const text=document.createElementNS(ns,'text');text.setAttribute('x','10');text.setAttribute('y',String(24+i*24));text.setAttribute('font-size',i===0?'18':'11');text.setAttribute('font-family','Arial, sans-serif');text.setAttribute('fill','#172226');text.textContent=line.length>110?line.slice(0,109)+'…':line;svg.appendChild(text);});return new XMLSerializer().serializeToString(svg);}
+g120Bars=function(title,items,options={}){return g121AddChartActions(g121OriginalBars(title,items,options));};
+function g121AddChartActions(html){if(!html.includes('<svg'))return html;return html.replace('</article>','<div class="g121-chart-actions no-print"><button type="button" onclick="g121ExportChart(this,\'png\')">Descargar PNG</button><button type="button" onclick="g121ExportChart(this,\'svg\')">Descargar SVG</button><span role="status"></span></div></article>');}
+function g121ChartSVG(card){const source=card.querySelector('svg');if(!source)throw Error('Esta gráfica no tiene datos.');const ns='http://www.w3.org/2000/svg',svg=source.cloneNode(true),box=source.viewBox.baseVal,width=Math.max(box.width||720,640),height=box.height||200;svg.setAttribute('xmlns',ns);svg.setAttribute('viewBox','0 0 '+width+' '+(height+120));svg.setAttribute('width',width);svg.setAttribute('height',height+120);const nodes=[...svg.childNodes],group=document.createElementNS(ns,'g');group.setAttribute('transform','translate('+((width-(box.width||width))/2)+' 110)');nodes.forEach(n=>group.appendChild(n));svg.appendChild(group);const bg=document.createElementNS(ns,'rect');bg.setAttribute('width','100%');bg.setAttribute('height','100%');bg.setAttribute('fill','white');svg.prepend(bg);const host=card.closest('[data-group]'),reportContext=host?.querySelector('[data-caption]')?.textContent||document.getElementById('report-context-line')?.textContent||'',gid=host?.dataset.group,schoolGroup=localData.groups.find(g=>g.group_id===gid),meta=schoolGroup?formatGradeDisplay(schoolGroup.grade,schoolGroup.group_name)+' · '+(schoolGroup.subject||''):'';const lines=[card.querySelector('h4')?.textContent||'Gráfica',meta,reportContext];lines.forEach((line,i)=>{const text=document.createElementNS(ns,'text');text.setAttribute('x','10');text.setAttribute('y',String(24+i*24));text.setAttribute('font-size',i===0?'18':'11');text.setAttribute('font-family','Arial, sans-serif');text.setAttribute('fill','#172226');text.textContent=line.length>110?line.slice(0,109)+'…':line;svg.appendChild(text);});return new XMLSerializer().serializeToString(svg);}
 async function g121PNG(svgText){const blob=new Blob([svgText],{type:'image/svg+xml;charset=utf-8'}),url=URL.createObjectURL(blob);try{const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('No fue posible convertir la gráfica a imagen.'));img.src=url;});const scale=Math.min(2,Math.sqrt(16000000/(img.naturalWidth*img.naturalHeight))),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));const ctx=canvas.getContext('2d');if(!ctx)throw Error('No hay soporte para imagen en este navegador.');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('No se pudo crear el PNG.')),'image/png'));}finally{URL.revokeObjectURL(url);}}
 async function g121ExportChart(button,format){const card=button.closest('.g120-chart'),status=card.querySelector('[role=status]');if(button.disabled)return;button.disabled=true;status.textContent='Preparando…';try{const text=g121ChartSVG(card),name=(card.querySelector('h4')?.textContent||'grafica').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'_'),blob=format==='png'?await g121PNG(text):new Blob([text],{type:'image/svg+xml;charset=utf-8'});g121Download(name+'.'+format,blob);status.textContent='Imagen preparada para descargar.';}catch(e){status.textContent=e.message;}finally{button.disabled=false;}}
 const g121OriginalPrintHTML=g119PrintHTML;g119PrintHTML=function(hostId){const doc=new DOMParser().parseFromString(g121OriginalPrintHTML(hostId),'text/html');doc.querySelectorAll('button,.no-print').forEach(e=>e.remove());return '<!doctype html>'+doc.documentElement.outerHTML;};
@@ -20139,7 +20310,7 @@ function g135Open(view,groupId='',type='ALL'){
  if(view==='attendance'){document.getElementById('attendance-group-select').value=groupId;document.getElementById('attendance-date').value=getLocalDateISO();attendanceFilterQuery='';}
  if(view==='activities')document.getElementById('gradebook-group-select').value=groupId;
  if(showView(view)===false)return false;
- if(view==='pending'){for(const [id,value] of [['pending-filter-type',type],['pending-filter-group','ALL'],['pending-filter-priority','ALL'],['pending-filter-search','']]){const input=document.getElementById(id);if(input)input.value=value;}renderPendingStats();}return true;
+ if(view==='pending'){for(const [id,value] of [['pending-filter-type',type],['pending-filter-group','ALL'],['pending-filter-school',''],['pending-filter-shift',''],['pending-filter-priority','ALL'],['pending-filter-search','']]){const input=document.getElementById(id);if(input)input.value=value;}renderPendingStats();}return true;
 }
 function g135Render(){const host=document.getElementById('g135-day-summary');if(!host)return;const school=document.getElementById('today-school-filter')?.value||'all',data=g135DayData(new Date(),school);host.replaceChildren();
  const header=document.createElement('div');header.className='g135-heading';const title=document.createElement('h2');title.textContent='Mi jornada · resumen';header.append(g133Icon('sun'),title);const refresh=document.createElement('button');refresh.type='button';refresh.textContent='Actualizar';refresh.onclick=async()=>{refresh.disabled=true;try{await refreshLocalCache();g135Render();}catch(e){showToast('No se pudo actualizar el resumen. Inténtalo de nuevo.');}finally{refresh.disabled=false;}};header.append(refresh);host.append(header);
