@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G401 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G404 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -2215,9 +2215,14 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               <div class="flex flex-wrap gap-2">
                 <button type="button" class="px-4 py-2 rounded-xl border border-[#c7d3c8] text-sm font-bold" onclick="exportBackupJSON()">Crear respaldo</button>
                 <button type="button" id="trim-close-final-btn" class="px-4 py-2 rounded-xl bg-[#145b4b] text-white text-sm font-bold" onclick="executeTrimesterCloseFromCenter()">Cerrar trimestre</button>
+                <button type="button" id="trim-close-reopen-btn" class="hidden px-4 py-2 rounded-xl border border-amber-400 bg-amber-50 text-amber-900 text-sm font-bold" onclick="reopenTrimesterFromCenter()">Reabrir trimestre</button>
               </div>
             </div>
             <div id="trim-close-final-note" class="mt-4"></div>
+            <details id="trim-close-history" class="mt-4 rounded-xl border border-[#d9e1da] p-3" hidden>
+              <summary class="cursor-pointer text-sm font-semibold">Historial de cierres y reaperturas</summary>
+              <ol id="trim-close-history-entries" class="mt-2 space-y-2 text-sm"></ol>
+            </details>
           </div>
 
           <!-- G38: CENTRO DE EVIDENCIAS Y PORTAFOLIO AVANZADO -->
@@ -7974,7 +7979,7 @@ function renderStudentManageList() {
       };
 
       try {
-        await dbPut('activities', rec);
+        await writeClassroomChange('activities', rec.activity_id, existing || undefined, rec);
         await refreshLocalCache();
         activeGroupId=targetGroupId;
         const gsel=document.getElementById('gradebook-group-select'); if(gsel) gsel.value=targetGroupId;
@@ -7986,7 +7991,7 @@ function renderStudentManageList() {
         const id=document.getElementById('act-edit-id'); if(id) id.value='';
       } catch (err) {
         console.error(err);
-        showToast(existing?'Error al actualizar actividad':'Error al crear actividad');
+        showToast(err.message || (existing?'Error al actualizar actividad':'Error al crear actividad'));
       }
     }
 
@@ -8466,6 +8471,35 @@ function renderStudentManageList() {
       }
     }
 
+    function getTrimesterHistory(closure) {
+      if (!closure) return [];
+      if (Array.isArray(closure.closure_history)) {
+        return closure.closure_history.filter(entry => entry?.type === 'CLOSED' || entry?.type === 'REOPENED');
+      }
+      const history = [];
+      if (closure.closed_at) history.push({type:'CLOSED',at:closure.closed_at});
+      if (closure.reopened_at) {
+        history.push({type:'REOPENED',at:closure.reopened_at,reason:closure.reopen_reason || ''});
+      }
+      return history;
+    }
+
+    function renderTrimesterHistory(group, closure) {
+      const panel = document.getElementById('trim-close-history');
+      const list = document.getElementById('trim-close-history-entries');
+      panel.hidden = !group;
+      const entries = getTrimesterHistory(closure);
+      list.innerHTML = entries.slice().reverse().map(entry => {
+        const label = entry.type === 'REOPENED' ? 'Reapertura' : 'Cierre';
+        const parsed = new Date(entry.at);
+        const date = Number.isFinite(parsed.getTime()) ? parsed.toLocaleString('es-MX') : 'Fecha no disponible';
+        return `<li class="rounded-lg bg-slate-50 p-2">
+          <strong>${label}</strong> · ${escapeHTML(date)}
+          ${entry.reason ? '<div class="break-words whitespace-pre-wrap">'+escapeHTML(entry.reason)+'</div>' : ''}
+        </li>`;
+      }).join('') || '<li class="text-[#66767a]">Este grupo todavía no tiene movimientos registrados en el trimestre.</li>';
+    }
+
     async function closeSelectedTrimester() {
       if (!activeGroupId) return showToast('Seleccione un grupo');
       const trimester = getCurrentGradebookTrimester();
@@ -8483,37 +8517,62 @@ function renderStudentManageList() {
         return { student_id:s.student_id, average:ev.average, base_average:ev.base_average ?? ev.average, recovery_average:ev.recovery_average, recovery_applied:!!ev.recovery_applied };
       });
       const existing = localData.academic_closures.find(c => c.group_id === activeGroupId && c.trimester === trimester);
+      const now = new Date().toISOString();
       const record = {
         closure_id: existing ? existing.closure_id : generateId('cls'),
         group_id: activeGroupId,
         trimester,
         status:'CLOSED',
-        closed_at:new Date().toISOString(),
+        closed_at:now,
         reopened_at:null,
         reopen_reason:'',
+        closure_history:[...getTrimesterHistory(existing),{type:'CLOSED',at:now}],
         snapshot,
-        updated_at:new Date().toISOString()
+        updated_at:now
       };
-      await dbPut('academic_closures', record);
+      try { await writeClassroomChange('academic_closures', record.closure_id, existing, record); }
+      catch (error) { showToast(error.message || 'No se pudo cerrar el trimestre.'); return; }
       await refreshLocalCache();
       renderTrimesterClosureState();
       renderGradebook(true);
       showToast(`${trimester} cerrado correctamente`);
     }
 
+    let trimesterReopening = false;
+
+    async function reopenAcademicTrimester(groupId, trimester) {
+      if (trimesterReopening || !groupId) return false;
+      const closure = getTrimesterClosure(groupId, trimester);
+      if (!closure) { showToast('El trimestre no está cerrado'); return false; }
+      const group = localData.groups.find(row => row.group_id === groupId);
+      const school = localData.schools.find(row => row.school_id === group?.school_id);
+      if (!group) { showToast('Grupo no disponible'); return false; }
+      const label = formatGroupLabelWithShift(group, school);
+      const reason = prompt('Motivo para reabrir '+trimester+' · '+label+':');
+      if (reason === null) return false;
+      if (!reason.trim()) { showToast('Se requiere un motivo para reabrir'); return false; }
+      trimesterReopening = true;
+      try {
+        const now = new Date().toISOString();
+        const record = {...closure,status:'OPEN',reopened_at:now,reopen_reason:reason.trim(),updated_at:now,
+          closure_history:[...getTrimesterHistory(closure),{type:'REOPENED',at:now,reason:reason.trim()}]};
+        await writeClassroomChange('academic_closures', closure.closure_id, closure, record);
+        await refreshLocalCache();
+        showToast(trimester+' reabierto · '+label);
+        return true;
+      } catch (error) {
+        showToast(error.message || 'No se pudo reabrir el trimestre.');
+        return false;
+      } finally {
+        trimesterReopening = false;
+      }
+    }
+
     async function reopenSelectedTrimester() {
-      if (!activeGroupId) return;
-      const trimester = getCurrentGradebookTrimester();
-      const closure = getTrimesterClosure(activeGroupId, trimester);
-      if (!closure) return showToast('El trimestre no está cerrado');
-      const reason = prompt('Motivo de reapertura del trimestre:');
-      if (!reason || !reason.trim()) return showToast('Se requiere un motivo para reabrir');
-      const record = { ...closure, status:'OPEN', reopened_at:new Date().toISOString(), reopen_reason:reason.trim(), updated_at:new Date().toISOString() };
-      await dbPut('academic_closures', record);
-      await refreshLocalCache();
-      renderTrimesterClosureState();
-      renderGradebook(true);
-      showToast(`${trimester} reabierto`);
+      if (await reopenAcademicTrimester(activeGroupId, getCurrentGradebookTrimester())) {
+        renderTrimesterClosureState();
+        renderGradebook(true);
+      }
     }
 
 
@@ -9704,11 +9763,13 @@ async function savePresentationOrder(key, ids, baseline) {
     async function deleteEmptyDuplicateActivity(activityId){
       const activity=localData.activities.find(a=>a.activity_id===activityId);
       if(!activity) return showToast('Actividad no disponible');
+      if (isTrimesterClosed(activity.group_id,activity.trimester)) return showToast('El trimestre está cerrado. Reábrelo antes de eliminar la actividad.');
       const peers=getActiveActivitiesForManagement().filter(a=>a.activity_id!==activityId && activityLogicalKey(a)===activityLogicalKey(activity));
       if(!peers.length) return showToast('Ya no se detecta un duplicado equivalente');
       if(activityDependencyTotal(activityId)>0) return showToast('No se puede eliminar: esta copia ya tiene historial vinculado');
       if(!confirm(`¿Eliminar esta copia duplicada vacía?\n\n${activity.activity_code||''} · ${activity.activity_name||'Actividad'}\nID: ${String(activity.activity_id||'').slice(-8)}\n\nLa otra copia se conservará.`)) return;
-      await dbDelete('activities',activityId);
+      try { await g335DeleteActivity(activity); }
+      catch (error) { return showToast(error.message || 'No se pudo eliminar la actividad.'); }
       await refreshLocalCache();
       renderGradebook();
       showToast('Copia duplicada vacía eliminada');
@@ -10241,6 +10302,7 @@ function renderGradebook(preserveDraft = false) {
     async function archiveActivity(activityId) {
       const activity=localData.activities.find(a=>a.activity_id===activityId);
       if(!activity||activity.status==='ARCHIVED')return;
+      if (isTrimesterClosed(activity.group_id,activity.trimester)) return showToast('El trimestre está cerrado. Reábrelo antes de archivar la actividad.');
       if(typeof g134Pending==='function'&&g134Pending())return showToast('Guarda o descarta los cambios del cuaderno antes de archivar.');
       const labels={resultados:'Resultados',instrumentos:'Instrumentos',evaluaciones_instrumento:'Evaluaciones',evidencias:'Evidencias',bitacoras:'Bitácoras',planeaciones:'Planeaciones',materiales:'Materiales vinculados'};
       const counts=getActivityDependencyCounts(activityId);
@@ -10261,6 +10323,7 @@ function renderGradebook(preserveDraft = false) {
     async function deleteActivity(activityId) {
       const activity=localData.activities.find(a=>a.activity_id===activityId);
       if(!activity) return showToast('Actividad no disponible');
+      if (isTrimesterClosed(activity.group_id,activity.trimester)) return showToast('El trimestre está cerrado. Reábrelo antes de eliminar la actividad.');
       const deps=getActivityDependencyCounts(activityId);
       const total=Object.values(deps).reduce((a,b)=>a+b,0);
       if(total>0){
@@ -11621,20 +11684,32 @@ function renderGradebook(preserveDraft = false) {
     async function writeClassroomChange(storeName, key, previous, next) {
       const db = await openDatabase();
       await new Promise((resolve, reject) => {
-        const tx = db.transaction(storeName, 'readwrite');
+        const activityChange = storeName === 'activities';
+        const tx = db.transaction(activityChange ? [storeName,'academic_closures'] : storeName, 'readwrite');
         const store = tx.objectStore(storeName);
         const req = store.get(key);
+        const closures = activityChange ? tx.objectStore('academic_closures').getAll() : null;
+        let pending = closures ? 2 : 1;
         let failure;
         tx.oncomplete = resolve;
         tx.onabort = () => reject(failure || tx.error || Error('El cambio no se guardó.'));
-        req.onsuccess = () => {
+        const save = () => {
+          if (--pending) return;
           if (g124Stable(req.result) !== g124Stable(previous)) {
             failure = Error('El registro cambió. Vuelve a abrirlo y revisa los datos.');
             tx.abort();
             return;
           }
+          if (closures && [req.result, next].some(activity => activity &&
+              getTrimesterClosure(activity.group_id, activity.trimester, closures.result))) {
+            failure = Error('El trimestre está cerrado. Reábrelo antes de guardar cambios en la actividad.');
+            tx.abort();
+            return;
+          }
           store.put(next);
         };
+        req.onsuccess = save;
+        if (closures) closures.onsuccess = save;
       });
     }
 
@@ -13879,7 +13954,12 @@ function renderSchedule() {
       const tbody=document.getElementById('trim-close-tbody');
       const note=document.getElementById('trim-close-final-note');
       const btn=document.getElementById('trim-close-final-btn');
-      if(!state||!kpis||!checklist||!tbody||!note||!btn) return;
+      const reopen=document.getElementById('trim-close-reopen-btn');
+      if(!state||!kpis||!checklist||!tbody||!note||!btn||!reopen) return;
+      reopen.classList.toggle('hidden',d.closure?.status!=='CLOSED');
+      reopen.disabled=trimesterReopening;
+      btn.disabled=!d.group||d.closure?.status==='CLOSED';
+      renderTrimesterHistory(d.group,d.closure);
 
       if(!d.group){
         state.innerHTML='<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Selecciona un grupo.</div>';
@@ -13934,7 +14014,7 @@ function renderSchedule() {
       btn.textContent=closed?'Trimestre cerrado':'Cerrar trimestre';
 
       if(closed){
-        note.innerHTML='<div class="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">El cierre ya existe. Para cambios académicos, utiliza la función de reabrir trimestre desde Actividades.</div>';
+        note.innerHTML='<div class="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">Para hacer cambios en las calificaciones, pulsa Reabrir trimestre e indica el motivo.</div>';
       } else if(!d.backupRecent){
         note.innerHTML='<div class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Antes de cerrar se requiere un respaldo registrado en las últimas 24 horas.</div>';
       } else if(!d.gradebookClean){
@@ -13944,6 +14024,13 @@ function renderSchedule() {
       } else {
         note.innerHTML='<div class="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">Los requisitos técnicos de cierre están completos.</div>';
       }
+    }
+
+    async function reopenTrimesterFromCenter() {
+      const {group, groupId, trimester} = getTrimesterCloseData();
+      if (!group) return showToast('Selecciona un grupo');
+      await reopenAcademicTrimester(groupId, trimester);
+      renderTrimesterCloseCenter();
     }
 
     async function executeTrimesterCloseFromCenter() {
@@ -19198,7 +19285,7 @@ let g333Reviewing = false;
 
 async function g335DeleteActivity(activity) {
   const db=await openDatabase(), id=activity.activity_id;
-  const names=['activities','settings','activity_results','assessment_instruments','instrument_results','portfolio_evidence','teacher_journal','plans'];
+  const names=['activities','settings','activity_results','assessment_instruments','instrument_results','portfolio_evidence','teacher_journal','plans','academic_closures'];
   return new Promise((resolve,reject)=>{
     const tx=db.transaction(names,'readwrite'), data={};
     let pending=names.length, failure;
@@ -19213,6 +19300,9 @@ async function g335DeleteActivity(activity) {
           data.settings=Object.fromEntries(data.settings.map(row=>[row.key,row.value]));
           const current=data.activities.find(row=>row.activity_id===id);
           if (g124Stable(current)!==g124Stable(activity) || Object.values(getActivityDependencyCounts(id,data)).some(Boolean)) throw Error('La actividad o su historial cambiaron. Revisa antes de eliminar.');
+          if (getTrimesterClosure(current.group_id,current.trimester,data.academic_closures)) {
+            throw Error('El trimestre está cerrado. Reábrelo antes de eliminar la actividad.');
+          }
           tx.objectStore('activities').delete(id);
           tx.objectStore('settings').put({key:g334DeletionKey('activities',id),value:{at:new Date().toISOString()}});
         } catch(error) {failure=error;tx.abort();}
