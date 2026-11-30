@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G386 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G389 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -905,7 +905,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               </div>
               <div>
                 <label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Buscar</label>
-                <input id="pending-filter-search" class="w-full rounded-xl border border-[#c7d3c8] p-2.5 text-sm" placeholder="Alumno, actividad o grupo" oninput="renderPendingStats()">
+                <input id="pending-filter-search" class="w-full rounded-xl border border-[#c7d3c8] p-2.5 text-sm" placeholder="Alumno, actividad, grupo o turno" oninput="renderPendingStats()">
               </div>
             </div>
           </div>
@@ -2496,6 +2496,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
                   <div><dt class="text-xs">Individuales</dt><dd id="report-student-participation-individual" class="font-bold text-lg">0</dd></div>
                   <div><dt class="text-xs">En equipo</dt><dd id="report-student-participation-team" class="font-bold text-lg">0</dd></div>
                   <div><dt class="text-xs">Total</dt><dd id="report-student-participation-total" class="font-bold text-lg">0</dd></div>
+                  <div class="col-span-3"><dt class="text-xs">Última participación en el rango</dt><dd id="report-student-participation-latest" class="font-semibold text-sm">—</dd></div>
                 </dl>
               </section>
               <div>
@@ -12597,7 +12598,9 @@ function renderSchedule() {
       if (!sel) return;
       const current = sel.value || 'ALL';
       const groups = getActiveCycleGroups();
-      renderSelectOptions(sel, [['ALL', 'Todos los grupos'], ...groups.map(g => [g.group_id, pendingGroupLabel(g.group_id)])]);
+      const schools = new Map(localData.schools.map(school => [school.school_id, school]));
+      renderSelectOptions(sel, [['ALL', 'Todos los grupos'], ...groups.map(group =>
+        [group.group_id, formatGroupLabelWithShift(group, schools.get(group.school_id))])]);
       sel.value = groups.some(g => g.group_id === current) ? current : 'ALL';
     }
 
@@ -12801,7 +12804,12 @@ function renderSchedule() {
       const type = document.getElementById('pending-filter-type')?.value || 'ALL';
       const groupId = document.getElementById('pending-filter-group')?.value || 'ALL';
       const query = (document.getElementById('pending-filter-search')?.value || '').trim().toLowerCase();
-      const filtered = items.filter(x => (priority === 'ALL' || x.priority === priority) && (type === 'ALL' || x.type === type) && (groupId === 'ALL' || x.group_id === groupId) && (!query || (x.search || '').toLowerCase().includes(query)));
+      const groupsById = new Map(localData.groups.map(group => [group.group_id, group]));
+      const filtered = items
+        .filter(item => (priority === 'ALL' || item.priority === priority)
+          && (type === 'ALL' || item.type === type) && (groupId === 'ALL' || item.group_id === groupId))
+        .map(item => ({item, shift: item.group_id ? groupShiftBadge(groupsById.get(item.group_id)?.shift) : null}))
+        .filter(({item, shift}) => !query || [item.search, shift?.[1]].filter(Boolean).join(' ').toLowerCase().includes(query));
       const container = document.getElementById('pending-list');
       if (!container) return;
       if (!filtered.length) {
@@ -12810,7 +12818,11 @@ function renderSchedule() {
       }
       const priorityClasses = {HIGH:'bg-red-50 text-red-700 border-red-200',MEDIUM:'bg-amber-50 text-amber-800 border-amber-200',LOW:'bg-emerald-50 text-emerald-700 border-emerald-200'};
       const priorityLabels = {HIGH:'Alta',MEDIUM:'Media',LOW:'Informativa'};
-      container.innerHTML = filtered.map(item => `<article class="bg-white rounded-3xl border border-[#d9e1da] p-4 md:p-5"><div class="flex flex-col md:flex-row md:items-center justify-between gap-3"><div class="min-w-0"><div class="flex flex-wrap gap-2 mb-2"><span class="text-[11px] font-bold px-2.5 py-1 rounded-full border ${priorityClasses[item.priority]}">${priorityLabels[item.priority]}</span><span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">${escapeHTML(pendingTypeLabel(item.type))}</span></div><h3 class="font-black text-[#172226]">${escapeHTML(item.title)}</h3><p class="text-sm text-[#445459] mt-1">${escapeHTML(item.detail)}</p><p class="text-xs text-[#66767a] mt-1">${escapeHTML(item.meta || '')}</p></div><button type="button" class="shrink-0 rounded-xl px-4 py-2.5 font-bold text-sm bg-[#145b4b] text-white" onclick="${item.action}">${escapeHTML(item.action_label)}</button></div></article>`).join('');
+      container.innerHTML = filtered.map(({item, shift}) => {
+        const [icon, label, tone] = shift || [];
+        const badge = label ? `<span class="presentation-badge presentation-shift-${tone}">${icon ? '<span aria-hidden="true">' + icon + '</span>' : ''}${escapeHTML(label)}</span>` : '';
+        return `<article class="bg-white rounded-3xl border border-[#d9e1da] p-4 md:p-5"><div class="flex flex-col md:flex-row md:items-center justify-between gap-3"><div class="min-w-0"><div class="flex flex-wrap gap-2 mb-2"><span class="text-[11px] font-bold px-2.5 py-1 rounded-full border ${priorityClasses[item.priority]}">${priorityLabels[item.priority]}</span><span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">${escapeHTML(pendingTypeLabel(item.type))}</span>${badge}</div><h3 class="font-black text-[#172226]">${escapeHTML(item.title)}</h3><p class="text-sm text-[#445459] mt-1">${escapeHTML(item.detail)}</p><p class="text-xs text-[#66767a] mt-1">${escapeHTML(item.meta || '')}</p></div><button type="button" class="shrink-0 rounded-xl px-4 py-2.5 font-bold text-sm bg-[#145b4b] text-white" onclick="${item.action}">${escapeHTML(item.action_label)}</button></div></article>`;
+      }).join('');
       lucide.createIcons();
     }
 
@@ -12977,26 +12989,49 @@ function renderSchedule() {
       else if (students.length) select.value=students[0].student_id;
     }
 
+    let reportStudentSequence = null;
+
+    function reportStudentNavigationScope() {
+      const groupId = document.getElementById('report-group-select')?.value || activeGroupId;
+      return JSON.stringify([resolveReportCycleYear(), groupId]);
+    }
+
+    function reportStudentNavigationOptions(select) {
+      const options = Array.from(select.options).filter(option => option.value);
+      if (reportStudentSequence?.scope === reportStudentNavigationScope()
+          && reportStudentSequence.ids.includes(select.value)) {
+        const byId = new Map(options.map(option => [option.value, option]));
+        return reportStudentSequence.ids.map(id => byId.get(id)).filter(Boolean);
+      }
+      reportStudentSequence = null;
+      return options;
+    }
+
     function updateReportStudentNavigation(visible) {
       const nav = document.getElementById('report-student-navigation');
       nav.hidden = !visible;
-      if (!visible) return;
+      if (!visible) {
+        reportStudentSequence = null;
+        return;
+      }
       const select = document.getElementById('report-student-select');
-      const index = select.selectedIndex;
-      const option = select.options[index];
-      const hasSelection = Boolean(option?.value);
-      document.getElementById('report-previous-student').disabled = !hasSelection || !select.options[index - 1]?.value;
-      document.getElementById('report-next-student').disabled = !hasSelection || !select.options[index + 1]?.value;
-      document.getElementById('report-student-position').textContent = hasSelection
-        ? 'Alumno ' + (index + 1) + ' de ' + select.options.length + ' · ' + option.textContent
+      const options = reportStudentNavigationOptions(select);
+      const index = options.findIndex(option => option.value === select.value);
+      document.getElementById('report-previous-student').disabled = index <= 0;
+      document.getElementById('report-next-student').disabled = index < 0 || index + 1 >= options.length;
+      const scopeLabel = reportStudentSequence ? ' del concentrado' : '';
+      document.getElementById('report-student-position').textContent = index >= 0
+        ? 'Alumno ' + (index + 1) + ' de ' + options.length + scopeLabel + ' · ' + options[index].textContent
         : 'Sin alumnos en el grupo';
     }
 
     function moveReportStudent(step, button) {
       if (document.getElementById('report-type-select')?.value !== 'STUDENT') return;
       const select = document.getElementById('report-student-select');
-      const target = select.options[select.selectedIndex + step];
-      if (!select.value || !target?.value) return;
+      const options = reportStudentNavigationOptions(select);
+      const index = options.findIndex(option => option.value === select.value);
+      const target = options[index + step];
+      if (index < 0 || !target) return;
       select.value = target.value;
       renderReports();
       if (button.disabled) {
@@ -14083,6 +14118,11 @@ function renderSchedule() {
       if (type?.value !== 'GROUP' || !student) return;
       const studentId = button.dataset.reportStudent;
       if (!Array.from(student.options).some(option => option.value === studentId)) return;
+      const visibleButtons = document.querySelectorAll('#report-group-tbody tr:not(.report-student-no-match) button[data-report-student]');
+      reportStudentSequence = {
+        scope: reportStudentNavigationScope(),
+        ids: Array.from(visibleButtons, item => item.dataset.reportStudent)
+      };
       student.value = studentId;
       type.value = 'STUDENT';
       renderReports();
@@ -14095,7 +14135,7 @@ function renderSchedule() {
       type.value = 'GROUP';
       renderReports();
       const studentId = document.getElementById('report-student-select')?.value;
-      const buttons = document.querySelectorAll('#report-group-tbody button[data-report-student]');
+      const buttons = document.querySelectorAll('#report-group-tbody tr:not(.report-student-no-match) button[data-report-student]');
       const target = Array.from(buttons).find(button => button.dataset.reportStudent === studentId);
       (target || document.getElementById('report-main-title'))?.focus();
     }
@@ -14357,6 +14397,8 @@ function renderSchedule() {
       for(const kind of ['individual','team','total']){
         document.getElementById('report-student-participation-'+kind).textContent=invalid?'—':totals?.[kind]??0;
       }
+      document.getElementById('report-student-participation-latest').textContent=
+        totals?.lastParticipationDate ? formatDateForDisplay(totals.lastParticipationDate) : '—';
     }
 
     function renderStudentReport(studentId,groupId,period,cfg) {
@@ -17942,7 +17984,11 @@ function g117Stats(state,dates){
       const row=students.get(event.studentId),source=g117EventSource(event);
       if(source==='picker')row.draws++;
       if(event.status==='passed')row.passed++;
-      if(event.status==='participated'){if(source==='team')row.team++;else row.individual++;row.total++;}
+      if(event.status==='participated'){
+        if(source==='team')row.team++;else row.individual++;
+        row.total++;
+        if(!row.lastParticipationDate||date>row.lastParticipationDate) row.lastParticipationDate=date;
+      }
     }
   }
   return {students,teamInterventions};
@@ -18173,7 +18219,7 @@ function g378RenderGroupParticipation({host,groupId,studentId,from,to},invalid){
   range.textContent=invalid?'Corrige las fechas en el detalle de participaciones.':from||to
     ? 'Participaciones del '+(from?formatDateForDisplay(from):'inicio')+' al '+(to?formatDateForDisplay(to):'último registro')+'.'
     : 'Participaciones de todas las fechas del grupo.';
-  const columns=[['individual','Participaciones individuales'],['team','Participaciones en equipo'],['total','Total participaciones']];
+  const columns=[['individual','Participaciones individuales'],['team','Participaciones en equipo'],['total','Total participaciones'],['lastParticipationDate','Última participación en el rango']];
   if(!head.querySelector('[data-report-participation]')){
     for(const [,label] of columns){
       const th=document.createElement('th');
@@ -18198,7 +18244,9 @@ function g378RenderGroupParticipation({host,groupId,studentId,from,to},invalid){
       if(!cell){
         cell=row.insertCell();cell.className='p-2 text-center';cell.dataset.reportParticipation=kind;
       }
-      cell.textContent=invalid?'—':counts?.[kind]??0;
+      cell.textContent=invalid?'—':kind==='lastParticipationDate'
+        ? (counts?.lastParticipationDate ? formatDateForDisplay(counts.lastParticipationDate) : '—')
+        : counts?.[kind]??0;
     }
   }
   for(const [kind,count] of [['with',withParticipation],['without',rows.length-withParticipation],['total',totalParticipation]]){
@@ -18250,11 +18298,11 @@ function g119DownloadAcademicCSV(filename, rows, matchingIds = null) {
   const {from, to} = range;
   const dates = [from || 'Sin límite', to || 'Sin límite'];
   if (type === 'STUDENT') {
-    const {individual, team, total} = g118Rows(groupId, studentId, from, to)[0] || {individual:0, team:0, total:0};
+    const {individual=0, team=0, total=0, lastParticipationDate=''} = g118Rows(groupId, studentId, from, to)[0] || {};
     const [headers, ...activities] = rows;
     return downloadCSV(filename, [
-      headers.concat(['Participaciones individuales', 'Participaciones en equipo', 'Total participaciones', 'Participaciones desde', 'Participaciones hasta']),
-      ...activities.map(row => row.concat([individual, team, total], dates))
+      headers.concat(['Participaciones individuales', 'Participaciones en equipo', 'Total participaciones', 'Participaciones desde', 'Participaciones hasta', 'Última participación en el rango']),
+      ...activities.map(row => row.concat([individual, team, total], dates, lastParticipationDate))
     ]);
   }
   const totals = new Map(g118Rows(groupId, '', from, to).map(row => [row.student.student_id, row]));
@@ -18278,6 +18326,7 @@ function g119DownloadAcademicCSV(filename, rows, matchingIds = null) {
   if (activity) headers.push('Código de actividad filtrada', 'Actividad filtrada', 'Condición del filtro', 'Estado de entrega');
   const participationFilter = matchingIds ? selectedReportParticipationLabel() : '';
   if (participationFilter) headers.push('Filtro de participación');
+  headers.push('Última participación en el rango');
   const order = document.getElementById('report-group-participation-sort').value;
   const data = rows.slice(1).map((row, index) => {
     const studentId = students[index]?.student_id;
@@ -18294,6 +18343,7 @@ function g119DownloadAcademicCSV(filename, rows, matchingIds = null) {
         groupReportDeliveryLabel(status));
     }
     if (participationFilter) output.push(participationFilter);
+    output.push(participation.lastParticipationDate || '');
     result.push(output);
   }
   if (matchingIds) {
