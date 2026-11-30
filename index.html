@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G404 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G407 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -1356,7 +1356,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
                 <option value="T2">Trimestre 2 (T2)</option>
                 <option value="T3">Trimestre 3 (T3)</option>
               </select>
-              <button type="button" id="classroom-grades-shortcut" aria-controls="classroom-grades-panel" class="rounded-xl px-4 py-2 font-bold text-sm bg-[#145b4b] text-white">Classroom y calificación masiva</button>
+              <button type="button" id="classroom-grades-shortcut" aria-controls="classroom-grades-panel" class="rounded-xl px-4 py-2 font-bold text-sm bg-[#145b4b] text-white">Google Classroom</button>
               <button type="button" class="rounded-xl px-4 py-2 font-bold text-sm border border-[#145b4b] text-[#145b4b] bg-white" onclick="document.getElementById('advanced-deliveries-panel')?.scrollIntoView({behavior:'smooth',block:'start'})">Analítica de entregas</button>
               <button type="button" class="rounded-xl px-4 py-2 font-bold text-sm border border-[#145b4b] text-[#145b4b] bg-white" onclick="document.getElementById('advanced-evaluation-panel')?.scrollIntoView({behavior:'smooth',block:'start'})">Analítica de evaluación</button>
               <button type="button" class="rounded-xl px-4 py-2 font-bold text-sm bg-[#145b4b] text-white hover:bg-[#0d4036]" onclick="openActivityModal()">
@@ -1366,7 +1366,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
           </div>
 
 <details id="classroom-grades-panel" class="bg-white rounded-3xl border border-[#d9e1da] p-5 mb-5 scroll-mt-28" open>
-  <summary class="cursor-pointer font-bold text-[#145b4b]">Classroom y calificación masiva</summary>
+  <summary class="cursor-pointer font-bold text-[#145b4b]">Google Classroom</summary>
   <p id="classroom-grade-group" class="my-2 text-sm font-medium"></p>
   <p class="my-2 text-sm">Para importar una clase completa, primero conecta tu cuenta docente y concede a Google los permisos de lectura de clases, listas y calificaciones. Puedes dejar vacío el selector Actividad del cuaderno.</p>
   <label class="block text-sm">Actividad del cuaderno<select id="classroom-grade-target" class="block w-full rounded-lg border p-2"></select></label>
@@ -1374,7 +1374,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
     <button type="button" id="classroom-grade-connect" class="rounded-lg bg-[#145b4b] px-3 py-2 text-sm font-bold text-white">Conectar Google Classroom</button>
     <button type="button" id="classroom-grade-cancel" hidden class="rounded-lg border px-3 py-2 text-sm font-bold">Cancelar conexión</button>
     <button type="button" id="classroom-grade-permissions" hidden class="rounded-lg border px-3 py-2 text-sm font-bold">Volver a solicitar permisos</button>
-    <button type="button" id="classroom-grade-bulk" class="rounded-lg border px-3 py-2 text-sm font-bold">Calificación masiva local</button>
+    <button type="button" id="classroom-grade-bulk" aria-controls="classroom-bulk-panel" class="rounded-lg border px-3 py-2 text-sm font-bold">Ir a calificación masiva local</button>
   </div>
   <div id="classroom-grade-source" hidden>
     <div class="grid sm:grid-cols-2 gap-2">
@@ -1401,16 +1401,6 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
   <div id="classroom-sync-review"></div>
   <button type="button" id="classroom-sync-apply" hidden class="mt-2 rounded-lg bg-[#145b4b] px-3 py-2 text-sm font-bold text-white">Guardar actividades y notas en Mi Control Docente</button>
 </details>
-  </div>
-  <div id="classroom-bulk-form" hidden>
-    <p class="my-2 text-sm">Aplica la misma nota a los alumnos seleccionados de la lista local.</p>
-    <div class="flex flex-wrap items-end gap-2">
-      <label class="text-sm">Nota para aplicar<input id="classroom-bulk-value" inputmode="decimal" class="block max-w-32 rounded-lg border p-2" placeholder="Ej. 10"></label>
-      <button type="button" id="classroom-bulk-all" class="rounded-lg border px-3 py-2 text-xs font-bold">Seleccionar todos</button>
-      <button type="button" id="classroom-bulk-empty" class="rounded-lg border px-3 py-2 text-xs font-bold">Seleccionar sin nota</button>
-    </div>
-    <div id="classroom-bulk-students" class="my-2 max-h-52 overflow-auto grid sm:grid-cols-2 gap-1"></div>
-    <button type="button" id="classroom-bulk-review" class="rounded-lg border px-3 py-2 text-sm font-bold">Revisar cambios</button>
   </div>
   <p id="classroom-grade-status" role="status" class="my-2 text-sm font-medium"></p>
   <div id="classroom-grade-table" class="max-h-72 overflow-auto"></div>
@@ -1584,6 +1574,30 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
                 <button id="student-grade-save" type="button" class="rounded-xl px-4 py-2 text-sm font-bold bg-[#145b4b] text-white disabled:opacity-50" disabled>Guardar cambios del cuaderno</button>
                 <p id="student-grade-status" role="status" class="text-sm text-[#526267]"></p>
               </div>
+            </div>
+          </details>
+
+          <details id="classroom-bulk-panel" class="bg-white rounded-3xl border border-[#d9e1da] p-5 mb-5 scroll-mt-28">
+            <summary class="cursor-pointer font-bold text-[#145b4b]">Calificación masiva local</summary>
+            <p id="classroom-bulk-group" class="my-2 text-sm font-medium"></p>
+            <label class="block text-sm font-semibold" for="classroom-bulk-target">Actividad del cuaderno</label>
+            <select id="classroom-bulk-target" class="mt-1 w-full max-w-xl rounded-xl border border-[#c7d3c8] px-3 py-2 text-sm"></select>
+            <div id="classroom-bulk-form" hidden>
+              <p class="my-2 text-sm">Aplica la misma nota a los alumnos seleccionados de la lista local.</p>
+              <div class="flex flex-wrap items-end gap-2">
+                <label class="text-sm">Nota para aplicar<input id="classroom-bulk-value" inputmode="decimal" class="block max-w-32 rounded-lg border p-2" placeholder="Ej. 10"></label>
+                <button type="button" id="classroom-bulk-all" class="rounded-lg border px-3 py-2 text-xs font-bold">Seleccionar todos</button>
+                <button type="button" id="classroom-bulk-empty" class="rounded-lg border px-3 py-2 text-xs font-bold">Seleccionar sin nota</button>
+              </div>
+              <div id="classroom-bulk-students" class="my-2 max-h-52 overflow-auto grid sm:grid-cols-2 gap-1"></div>
+              <button type="button" id="classroom-bulk-review" class="rounded-lg border px-3 py-2 text-sm font-bold">Revisar cambios</button>
+            </div>
+            <p id="classroom-bulk-status" role="status" class="my-2 text-sm"></p>
+            <div id="classroom-bulk-table" class="max-h-72 overflow-auto"></div>
+            <div class="mt-2 flex flex-wrap items-center gap-2">
+              <button type="button" id="classroom-bulk-apply" hidden class="rounded-xl bg-[#145b4b] px-4 py-2 text-sm font-bold text-white">Aplicar al borrador</button>
+              <button type="button" id="classroom-bulk-save" disabled class="rounded-xl border border-[#145b4b] px-4 py-2 text-sm font-bold text-[#145b4b] disabled:opacity-50">Guardar cambios del cuaderno</button>
+              <p id="classroom-bulk-save-status" role="status" class="text-sm text-[#526267]"></p>
             </div>
           </details>
 
@@ -2216,12 +2230,14 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
                 <button type="button" class="px-4 py-2 rounded-xl border border-[#c7d3c8] text-sm font-bold" onclick="exportBackupJSON()">Crear respaldo</button>
                 <button type="button" id="trim-close-final-btn" class="px-4 py-2 rounded-xl bg-[#145b4b] text-white text-sm font-bold" onclick="executeTrimesterCloseFromCenter()">Cerrar trimestre</button>
                 <button type="button" id="trim-close-reopen-btn" class="hidden px-4 py-2 rounded-xl border border-amber-400 bg-amber-50 text-amber-900 text-sm font-bold" onclick="reopenTrimesterFromCenter()">Reabrir trimestre</button>
+                <button id="trim-close-cycle-history-export" type="button" class="px-4 py-2 rounded-xl border border-[#c7d3c8] text-sm font-semibold text-[#145b4b] disabled:opacity-50" onclick="exportCycleTrimesterHistoryCSV()" disabled>Descargar historial del ciclo (CSV)</button>
               </div>
             </div>
             <div id="trim-close-final-note" class="mt-4"></div>
             <details id="trim-close-history" class="mt-4 rounded-xl border border-[#d9e1da] p-3" hidden>
               <summary class="cursor-pointer text-sm font-semibold">Historial de cierres y reaperturas</summary>
               <ol id="trim-close-history-entries" class="mt-2 space-y-2 text-sm"></ol>
+              <button id="trim-close-history-export" type="button" class="mt-3 rounded-xl border border-[#c7d3c8] px-3 py-2 text-sm font-semibold text-[#145b4b] disabled:opacity-50" onclick="exportTrimesterHistoryCSV()" disabled>Descargar historial (CSV)</button>
             </details>
           </div>
 
@@ -8489,6 +8505,7 @@ function renderStudentManageList() {
       const list = document.getElementById('trim-close-history-entries');
       panel.hidden = !group;
       const entries = getTrimesterHistory(closure);
+      document.getElementById('trim-close-history-export').disabled = !group || !entries.length;
       list.innerHTML = entries.slice().reverse().map(entry => {
         const label = entry.type === 'REOPENED' ? 'Reapertura' : 'Cierre';
         const parsed = new Date(entry.at);
@@ -8498,6 +8515,47 @@ function renderStudentManageList() {
           ${entry.reason ? '<div class="break-words whitespace-pre-wrap">'+escapeHTML(entry.reason)+'</div>' : ''}
         </li>`;
       }).join('') || '<li class="text-[#66767a]">Este grupo todavía no tiene movimientos registrados en el trimestre.</li>';
+    }
+
+    function getCycleTrimesterHistory(cycle) {
+      const groups = new Map(localData.groups.filter(group => getGroupSchoolYear(group) === cycle)
+        .map(group => [group.group_id,group]));
+      return localData.academic_closures.flatMap(closure => {
+        const group = groups.get(closure.group_id);
+        return group ? getTrimesterHistory(closure).slice().reverse().map(entry =>
+          ({group,trimester:closure.trimester,entry})) : [];
+      });
+    }
+
+    function trimesterHistoryCSVRow({group,trimester,entry}) {
+      const [shift,school] = reportGroupIdentity(group);
+      const date = entry.at ? new Date(entry.at) : null;
+      const reopened = entry.type === 'REOPENED';
+      return [getGroupSchoolYear(group),school,shift,formatGradeDisplay(group.grade,group.group_name),group.subject,trimester,
+        reopened ? 'Reapertura' : 'Cierre',date && Number.isFinite(date.getTime()) ? date.toISOString() : '',reopened ? entry.reason : ''];
+    }
+
+    function downloadTrimesterHistoryCSV(filename, rows) {
+      const heading = ['Ciclo escolar','Escuela','Turno','Grupo','Asignatura','Trimestre','Movimiento','Fecha y hora (UTC)','Motivo de reapertura'];
+      downloadCSV(filename,[heading,...rows].map(row => row.map(g140CsvCell)));
+    }
+
+    function exportTrimesterHistoryCSV() {
+      const {group,trimester,closure} = getTrimesterCloseData();
+      const entries = getTrimesterHistory(closure);
+      if (!group || !entries.length) return showToast('El grupo y trimestre seleccionados todavía no tienen movimientos para descargar.');
+      const filenameGroup = formatGradeDisplay(group.grade,group.group_name).replace(/[^a-zA-Z0-9_-]+/g,'_');
+      const rows = entries.slice().reverse().map(entry => trimesterHistoryCSVRow({group,trimester,entry}));
+      downloadTrimesterHistoryCSV('historial_cierres_'+filenameGroup+'_'+trimester+'.csv',rows);
+    }
+
+    function exportCycleTrimesterHistoryCSV() {
+      const cycle = getCurrentSchoolYear();
+      const history = getCycleTrimesterHistory(cycle);
+      if (!history.length) return showToast('El ciclo escolar activo todavía no tiene movimientos para descargar.');
+      history.sort((a,b) => (Date.parse(b.entry.at) || 0)-(Date.parse(a.entry.at) || 0));
+      const filenameCycle = cycle.replace(/[^a-zA-Z0-9_-]+/g,'_');
+      downloadTrimesterHistoryCSV('historial_cierres_ciclo_'+filenameCycle+'.csv',history.map(trimesterHistoryCSVRow));
     }
 
     async function closeSelectedTrimester() {
@@ -13960,6 +14018,7 @@ function renderSchedule() {
       reopen.disabled=trimesterReopening;
       btn.disabled=!d.group||d.closure?.status==='CLOSED';
       renderTrimesterHistory(d.group,d.closure);
+      document.getElementById('trim-close-cycle-history-export').disabled = !getCycleTrimesterHistory(getCurrentSchoolYear()).length;
 
       if(!d.group){
         state.innerHTML='<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Selecciona un grupo.</div>';
@@ -22387,22 +22446,25 @@ const classroomGradeScopes = [
 const classroomGradeEl = id => document.getElementById('classroom-' + id);
 let classroomGradeToken, classroomGradeExpiresAt, classroomGradeCourses = [];
 let classroomGradeWork = [], classroomGradeDraft = null, classroomGradeBusy = false;
+let localMassGradeDraft = null, localMassGradeTargetKey = '';
 let classroomGradeTargetKey = "";
 
-function classroomGradeContext() {
+function classroomGradeContext(targetKey = 'grade-target') {
   const groupId = document.getElementById('gradebook-group-select')?.value || activeGroupId;
   const period = getCurrentGradebookTrimester();
   const group = localData.groups.find(row => row.group_id === groupId && row.status !== 'ARCHIVED');
   const activities = group ? orderedActivities(groupId,period) : [];
   const students = group ? g237Sort(localData.students.filter(row =>
     row.group_id === groupId && (row.status || 'ACTIVE') === 'ACTIVE'), 'NUMBER') : [];
-  return {group, period, activities, students, activity:activities.find(row => row.activity_id === classroomGradeEl('grade-target').value)};
+  return {group, period, activities, students, activity:activities.find(row => row.activity_id === classroomGradeEl(targetKey).value)};
 }
 
-function classroomGradeClearPreview() {
-  classroomGradeDraft = null;
-  classroomGradeEl('grade-table').replaceChildren();
-  classroomGradeEl('grade-apply').hidden = true;
+function classroomGradeClearPreview(mode) {
+  const prefix = mode === 'bulk' ? 'bulk' : 'grade';
+  if (prefix === 'bulk') localMassGradeDraft = null;
+  else classroomGradeDraft = null;
+  classroomGradeEl(prefix+'-table').replaceChildren();
+  classroomGradeEl(prefix+'-apply').hidden = true;
 }
 
 function classroomGradeTargetSignature({group,period,activities}) {
@@ -22420,7 +22482,6 @@ function classroomGradeRefreshTarget() {
   classroomGradeEl('grade-group').textContent = context.group
     ? [formatGradeDisplay(context.group.grade,context.group.group_name),context.group.subject,context.period].filter(Boolean).join(' · ')
     : 'Selecciona un grupo en el cuaderno.';
-  classroomGradeEl('bulk-form').hidden = true;
   classroomGradeClearPreview();
 }
 
@@ -22672,25 +22733,44 @@ async function previewClassroomGrades() {
   });
 }
 
+function massGradeTargetSignature(context) {
+  return JSON.stringify([classroomGradeTargetSignature(context),context.group && isTrimesterClosed(context.group.group_id,context.period),context.students.map(student=>student.student_id)]);
+}
+
+function refreshMassGrades() {
+  const context = classroomGradeContext('bulk-target');
+  localMassGradeTargetKey = massGradeTargetSignature(context);
+  const target = classroomGradeEl('bulk-target');
+  const previous = target.value;
+  renderSelectOptions(target, [['','Selecciona una actividad'], ...context.activities.map(row =>
+    [row.activity_id,[row.activity_code,row.activity_name].filter(Boolean).join(' · ')])]);
+  if (context.activity) target.value = previous;
+  classroomGradeEl('bulk-group').textContent = context.group
+    ? formatGroupLabelWithShift(context.group,localData.schools.find(school=>school.school_id===context.group.school_id))+' · '+context.period
+    : '';
+  target.disabled = !context.group || isTrimesterClosed(context.group.group_id,context.period);
+  openMassGrades();
+}
+
 function openMassGrades() {
-  classroomGradeClearPreview();
+  classroomGradeClearPreview('bulk');
   const list=classroomGradeEl('bulk-students');
   const form=classroomGradeEl('bulk-form');
-  const status=classroomGradeEl('grade-status');
-  const target=classroomGradeEl('grade-target');
+  const status=classroomGradeEl('bulk-status');
+  const target=classroomGradeEl('bulk-target');
   list.replaceChildren();
   form.hidden=true;
-  let context=classroomGradeContext();
+  let context=classroomGradeContext('bulk-target');
   if(!context.group){status.textContent="Selecciona un grupo en el cuaderno.";return;}
   if(isTrimesterClosed(context.group.group_id,context.period)){status.textContent="El trimestre está cerrado.";return;}
   if(!context.activities.length){status.textContent="Este trimestre aún no tiene actividades para calificar.";return;}
   if(!context.students.length){status.textContent="No hay alumnos activos en este grupo.";return;}
   if(!context.activity&&context.activities.length===1){
     target.value=context.activities[0].activity_id;
-    context=classroomGradeContext();
+    context=classroomGradeContext('bulk-target');
   }
   if(!context.activity){
-    status.textContent="Selecciona una actividad del cuaderno y pulsa Calificación masiva local.";target.focus();return;
+    status.textContent="Selecciona una actividad para elegir a los alumnos.";return;
   }
   for (const student of context.students) {
     const label=document.createElement('label');
@@ -22702,38 +22782,42 @@ function openMassGrades() {
   }
   classroomGradeEl('bulk-value').value='';
   classroomGradeEl('bulk-form').hidden=false;
-  classroomGradeEl('grade-status').textContent='Selecciona los alumnos y captura una nota de 0 a '+g115MaxGrade(context.activity)+'.';
-  classroomGradeEl('bulk-value').focus();
+  classroomGradeEl('bulk-status').textContent='Selecciona los alumnos y captura una nota de 0 a '+g115MaxGrade(context.activity)+'.';
 }
 
 function chooseMassGradeStudents(onlyEmpty) {
-  const {activity}=classroomGradeContext();
+  const {activity}=classroomGradeContext('bulk-target');
   if (!activity) return;
   for (const input of classroomGradeEl('bulk-students').querySelectorAll('input')) {
     const draft=getDraftOrStoredResult(activity,input.value);
     input.checked=!onlyEmpty||draft.grade===null||draft.grade===undefined||draft.grade==='';
   }
-  classroomGradeClearPreview();
+  classroomGradeClearPreview('bulk');
 }
 
 function previewMassGrades() {
   const raw=classroomGradeEl('bulk-value').value.trim();
-  const context=classroomGradeContext();
+  const context=classroomGradeContext('bulk-target');
+  if (context.group && isTrimesterClosed(context.group.group_id,context.period)) {
+    classroomGradeClearPreview('bulk');
+    classroomGradeEl('bulk-status').textContent='El trimestre está cerrado.';
+    return;
+  }
   if (!context.activity || !/^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(raw) ||
     Number(raw.replace(',','.'))>g115MaxGrade(context.activity)) {
-    classroomGradeClearPreview();
-    classroomGradeEl('grade-status').textContent='Escribe una calificación dentro de la escala de la actividad.';
+    classroomGradeClearPreview('bulk');
+    classroomGradeEl('bulk-status').textContent='Escribe una calificación dentro de la escala de la actividad.';
     return;
   }
   const ids=new Set([...classroomGradeEl('bulk-students').querySelectorAll('input:checked')].map(input=>input.value));
   classroomGradeRenderPreview(context,context.students.filter(student=>ids.has(student.student_id)).map(student=>
     ({studentId:student.student_id,label:student.full_name,grade:Number(raw.replace(',','.'))})),
-    'Calificación masiva: '+ids.size+' alumno(s) seleccionado(s).');
+    'Calificación masiva: '+ids.size+' alumno(s) seleccionado(s).','bulk');
 }
 
-function classroomGradeRenderPreview(context, rows, explanation) {
-  classroomGradeClearPreview();
-  const status=classroomGradeEl('grade-status');
+function classroomGradeRenderPreview(context, rows, explanation, prefix = 'grade') {
+  classroomGradeClearPreview(prefix);
+  const status=classroomGradeEl(prefix+'-status');
   if (!rows.length) {
     status.textContent='No hay calificaciones publicadas o alumnos seleccionados para revisar.';
     return;
@@ -22770,22 +22854,25 @@ function classroomGradeRenderPreview(context, rows, explanation) {
     tr.insertCell().append(use);
     controls.push(control);
   }
-  classroomGradeEl('grade-table').append(table);
-  classroomGradeDraft={activity:context.activity,controls};
-  classroomGradeEl('grade-apply').hidden=false;
+  classroomGradeEl(prefix+'-table').append(table);
+  if (prefix==='bulk') localMassGradeDraft={activity:context.activity,controls};
+  else classroomGradeDraft={activity:context.activity,controls};
+  classroomGradeEl(prefix+'-apply').hidden=false;
   status.textContent=explanation+' Revisa las coincidencias y desmarca las notas que quieras conservar.';
 }
 
-function applyClassroomGradeDraft() {
+function applyClassroomGradeDraft(mode) {
+  const prefix=mode==='bulk'?'bulk':'grade';
   if (typeof g134Saving!=='undefined'&&g134Saving) return showToast('Espera a que termine el guardado del cuaderno.');
-  const model=classroomGradeDraft, context=classroomGradeContext(), target=context.activity;
+  const model=prefix==='bulk'?localMassGradeDraft:classroomGradeDraft;
+  const context=classroomGradeContext(prefix+'-target'), target=context.activity;
   if(context.group&&isTrimesterClosed(context.group.group_id,context.period)){
-    classroomGradeClearPreview();classroomGradeEl('grade-status').textContent='El trimestre está cerrado.';return;
+    classroomGradeClearPreview(prefix);classroomGradeEl(prefix+'-status').textContent='El trimestre está cerrado.';return;
   }
   if (!model || !target || model.activity.activity_id!==target.activity_id ||
     model.activity.group_id!==target.group_id || g115MaxGrade(model.activity)!==g115MaxGrade(target)) {
-    classroomGradeClearPreview();
-    classroomGradeEl('grade-status').textContent='Cambió la actividad o su escala. Revisa de nuevo las calificaciones.';
+    classroomGradeClearPreview(prefix);
+    classroomGradeEl(prefix+'-status').textContent='Cambió la actividad o su escala. Revisa de nuevo las calificaciones.';
     return;
   }
   const selected=model.controls.filter(row=>row.use.checked);
@@ -22794,17 +22881,17 @@ function applyClassroomGradeDraft() {
     const id=row.select.value;
     if (ids.has(id)||!context.students.some(student=>student.student_id===id)||
       !Number.isFinite(row.grade)||row.grade<0||row.grade>g115MaxGrade(target)) {
-      classroomGradeEl('grade-status').textContent='Revisa la asignación. Cada nota debe corresponder a un alumno distinto y activo.';
+      classroomGradeEl(prefix+'-status').textContent='Revisa la asignación. Cada nota debe corresponder a un alumno distinto y activo.';
       return;
     }
     if ((getDraftOrStoredResult(target,id).grade??null)!==row.current) {
-      classroomGradeEl('grade-status').textContent='Una nota local cambió después de abrir la vista previa. Vuelve a revisarla.';
+      classroomGradeEl(prefix+'-status').textContent='Una nota local cambió después de abrir la vista previa. Vuelve a revisarla.';
       return;
     }
     ids.add(id);
   }
   if (!selected.length) {
-    classroomGradeEl('grade-status').textContent='Marca al menos una nota para aplicar.';
+    classroomGradeEl(prefix+'-status').textContent='Marca al menos una nota para aplicar.';
     return;
   }
   for (const row of selected) {
@@ -22816,16 +22903,20 @@ function applyClassroomGradeDraft() {
   }
   setGradebookDirty(true);
   renderGradebook(true);
-  classroomGradeClearPreview();
-  classroomGradeEl('grade-status').textContent=selected.length+' nota(s) en borrador. Pulsa Guardar cambios en el cuaderno.';
-  classroomGradeEl('grade-go-save').hidden=false;
-  classroomGradeEl('grade-go-save').focus();
+  classroomGradeClearPreview(prefix);
+  classroomGradeEl(prefix+'-status').textContent=selected.length+' nota(s) en borrador. Pulsa Guardar cambios en el cuaderno.';
+  if (prefix==='bulk') classroomGradeEl('bulk-save').focus();
+  else {
+    classroomGradeEl('grade-go-save').hidden=false;
+    classroomGradeEl('grade-go-save').focus();
+  }
 }
 
 const classroomGradeOriginalRender=renderGradebook;
 renderGradebook=function(...args){
   const result=classroomGradeOriginalRender(...args);
   if(classroomGradeEl('grades-panel').open && classroomGradeTargetSignature(classroomGradeContext())!==classroomGradeTargetKey)classroomGradeRefreshTarget();
+  if(classroomGradeEl('bulk-panel').open && massGradeTargetSignature(classroomGradeContext('bulk-target'))!==localMassGradeTargetKey)refreshMassGrades();
   return result;
 };
 
@@ -22838,7 +22929,9 @@ classroomGradeEl('grades-shortcut').onclick=()=>{
 };
 classroomGradeEl('grades-panel').addEventListener('toggle',event=>{if(event.currentTarget.open)classroomGradeRefreshTarget();});
 for(const id of ['gradebook-group-select','gradebook-trimester-select'])document.getElementById(id).addEventListener('change',classroomGradeRefreshTarget);
-classroomGradeEl('grade-target').onchange=()=>{classroomGradeClearPreview();classroomGradeEl('bulk-form').hidden=true;};
+classroomGradeEl('grade-target').onchange=()=>classroomGradeClearPreview();
+classroomGradeEl('bulk-panel').addEventListener('toggle',event=>{if(event.currentTarget.open)refreshMassGrades();});
+classroomGradeEl('bulk-target').onchange=openMassGrades;
 classroomGradeEl('grade-connect').onclick=()=>connectClassroomGrades('select_account');
 classroomGradeEl('grade-permissions').onclick=()=>connectClassroomGrades('select_account consent');
 classroomGradeEl('grade-cancel').onclick=()=>classroomGradeCancelAuthorization?.();
@@ -22848,11 +22941,25 @@ classroomGradeEl('grade-course-search').oninput = () => {
 classroomGradeEl('grade-course').onchange=loadClassroomGradeWork;
 classroomGradeEl('grade-work').onchange=classroomGradeClearPreview;
 classroomGradeEl('grade-preview').onclick=previewClassroomGrades;
-classroomGradeEl('grade-bulk').onclick=openMassGrades;
+classroomGradeEl('grade-bulk').onclick=()=>{
+  const panel=classroomGradeEl('bulk-panel');
+  panel.open=true;
+  panel.scrollIntoView({block:'start'});
+  panel.querySelector('summary').focus({preventScroll:true});
+};
 classroomGradeEl('bulk-all').onclick=()=>chooseMassGradeStudents(false);
 classroomGradeEl('bulk-empty').onclick=()=>chooseMassGradeStudents(true);
 classroomGradeEl('bulk-review').onclick=previewMassGrades;
-classroomGradeEl('bulk-form').addEventListener('input',classroomGradeClearPreview);
+classroomGradeEl('bulk-form').addEventListener('input',()=>classroomGradeClearPreview('bulk'));
+classroomGradeEl('bulk-apply').onclick=()=>applyClassroomGradeDraft('bulk');
+classroomGradeEl('bulk-save').onclick=async()=>{
+  const hadDrafts=g134Pending();
+  const saved=await saveGradebookChanges();
+  if (hadDrafts && saved!==false && !g134Pending()) {
+    classroomGradeClearPreview('bulk');
+    classroomGradeEl('bulk-status').textContent='Cambios del cuaderno guardados.';
+  }
+};
 classroomGradeEl('grade-go-save').onclick=()=>{
   const button=document.getElementById('gradebook-save-btn');
   button.scrollIntoView({block:'center'});
@@ -23253,11 +23360,13 @@ function g325RenderStudentGrades() {
 function g325RefreshSave() {
   const save = document.getElementById('student-grade-save');
   save.disabled = Boolean(g134Saving || !g134Pending());
+  classroomGradeEl('bulk-save').disabled = save.disabled;
   if(!g134Pending()) document.getElementById('classroom-grade-go-save').hidden=true;
   const badge = document.getElementById('g134-save-badge');
   const status = document.getElementById('student-grade-status');
   const text = badge?.textContent || '';
   if (status.textContent !== text) status.textContent = text;
+  classroomGradeEl('bulk-save-status').textContent = text;
 }
 
 document.getElementById('student-grade-panel').addEventListener('toggle',g325RenderStudentGrades);
