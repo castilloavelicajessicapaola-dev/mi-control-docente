@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G382 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G386 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -117,6 +117,7 @@
       }
     }
     #report-group-tbody [data-report-delivery]:not([hidden]) { display: block; color: #526267; }
+    #report-group-participation-shortcuts button[aria-pressed="true"] { background:#e3f0e6; border-color:#145b4b; }
 
     @media print {
       .desktop-nav, .mobile-bottom, header, .fixed, button, select, input, .no-print { display:none !important; }
@@ -126,7 +127,7 @@
       #report-group-scroll, #report-student-section .overflow-x-auto { overflow:visible !important; }
       #report-group-scroll :is(th, td) { padding:3px; overflow-wrap:anywhere; }
       #report-print-area thead { display:table-header-group; }
-      #report-print-area tr, #report-student-section section[aria-labelledby="report-student-participation-title"] { break-inside:avoid; }
+      #report-print-area tr, #report-group-participation-summary, #report-student-section section[aria-labelledby="report-student-participation-title"] { break-inside:avoid; }
       table { font-size:11px; width:100%; border-collapse:collapse; }
       th, td { border:1px solid #ccc; padding:6px; }
     }
@@ -2421,6 +2422,22 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
                       <option value="Pendiente">Pendiente</option>
                     </select>
                   </div>
+                  <div>
+                    <label class="block text-xs font-bold text-[#66767a]" for="report-group-participation-filter">Participación en las fechas elegidas</label>
+                    <select id="report-group-participation-filter" class="mt-1 w-full rounded-xl border border-[#c7d3c8] bg-white px-3 py-2 text-sm" aria-controls="report-group-tbody" onchange="applyGroupReportStudentSearch()">
+                      <option value="">Todos los alumnos</option>
+                      <option value="with">Con participación</option>
+                      <option value="without">Sin participación registrada</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-[#66767a]" for="report-group-participation-sort">Orden del concentrado</label>
+                    <select id="report-group-participation-sort" class="mt-1 w-full rounded-xl border border-[#c7d3c8] bg-white px-3 py-2 text-sm" aria-controls="report-group-tbody" onchange="sortGroupReportByParticipation()">
+                      <option value="">Número de lista</option>
+                      <option value="most">Más participaciones primero</option>
+                      <option value="least">Menos participaciones primero</option>
+                    </select>
+                  </div>
                   <div id="report-group-missing-activity-panel" class="sm:col-span-2" hidden>
                     <div class="grid gap-2 sm:grid-cols-2">
                       <div>
@@ -2446,7 +2463,19 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
                 </div>
                 <p id="report-group-student-search-status" role="status" class="mt-1 text-xs text-[#526267]"></p>
               </div>
-              <p id="report-group-participation-range" role="status" class="mb-2 text-sm text-[#526267]"></p>
+              <section id="report-group-participation-summary" class="mb-4 rounded-2xl border border-[#d9e1da] p-4" aria-labelledby="report-group-participation-title">
+                <h4 id="report-group-participation-title" class="font-bold">Participaciones del grupo completo</h4>
+                <p id="report-group-participation-range" role="status" class="text-sm text-[#526267]"></p>
+                <dl class="mt-3 grid grid-cols-3 gap-3">
+                  <div><dt class="text-xs">Alumnos con participación</dt><dd id="report-group-participation-with" class="font-bold text-lg">—</dd></div>
+                  <div><dt class="text-xs">Alumnos sin participación registrada</dt><dd id="report-group-participation-without" class="font-bold text-lg">—</dd></div>
+                  <div><dt class="text-xs">Total de participaciones</dt><dd id="report-group-participation-total" class="font-bold text-lg">—</dd></div>
+                </dl>
+                <div id="report-group-participation-shortcuts" class="no-print mt-3 flex flex-wrap gap-2">
+                  <button type="button" class="rounded-xl border border-[#c7d3c8] px-3 py-2 text-sm font-semibold text-[#145b4b] disabled:opacity-50" aria-pressed="false" aria-controls="report-group-tbody" data-participation-choice="with" onclick="toggleReportParticipationFilter(this.dataset.participationChoice)">Ver alumnos con participación</button>
+                  <button type="button" class="rounded-xl border border-[#c7d3c8] px-3 py-2 text-sm font-semibold text-[#145b4b] disabled:opacity-50" aria-pressed="false" aria-controls="report-group-tbody" data-participation-choice="without" onclick="toggleReportParticipationFilter(this.dataset.participationChoice)">Ver alumnos sin participación registrada</button>
+                </div>
+              </section>
               <div id="report-group-scroll" class="overflow-x-auto" tabindex="0" role="region" aria-label="Concentrado de calificaciones">
                 <table class="w-full text-left text-sm border-collapse">
                   <thead id="report-group-thead"></thead>
@@ -14085,9 +14114,38 @@ function renderSchedule() {
       return terms.every(term => /^\d+$/.test(term) ? Number(term) === Number(listNumber) : normalizedName.includes(term));
     }
 
+    function toggleReportParticipationFilter(choice) {
+      const filter = document.getElementById('report-group-participation-filter');
+      filter.value = filter.value === choice ? '' : choice;
+      applyGroupReportStudentSearch();
+    }
+
+    function compareReportParticipation(a, b, order) {
+      return order === 'most' ? b - a : order === 'least' ? a - b : 0;
+    }
+
+    function sortGroupReportByParticipation() {
+      const order = document.getElementById('report-group-participation-sort').value;
+      const body = document.getElementById('report-group-tbody');
+      const rows = Array.from(body.rows);
+      const sorted = rows.slice().sort((a, b) =>
+        compareReportParticipation(Number(a.dataset.participationTotal), Number(b.dataset.participationTotal), order)
+        || Number(a.dataset.listOrder) - Number(b.dataset.listOrder));
+      if (sorted.some((row, index) => row !== rows[index])) body.append(...sorted);
+    }
+
+    function selectedReportParticipationLabel() {
+      const filter = document.getElementById('report-group-participation-filter');
+      return filter.value ? filter.selectedOptions[0]?.textContent?.trim() || '' : '';
+    }
+
     function applyGroupReportStudentSearch() {
       const search = document.getElementById('report-group-student-search');
       const selectedStatus = document.getElementById('report-group-status-filter').value;
+      const participation = document.getElementById('report-group-participation-filter').value;
+      for (const button of document.querySelectorAll('#report-group-participation-shortcuts [data-participation-choice]')) {
+        button.setAttribute('aria-pressed', String(button.dataset.participationChoice === participation));
+      }
       const activity = document.getElementById('report-group-missing-activity');
       const condition = document.getElementById('report-group-activity-condition');
       condition.disabled = !activity.value;
@@ -14096,7 +14154,7 @@ function renderSchedule() {
       const status = document.getElementById('report-group-student-search-status');
       const rows = document.getElementById('report-group-tbody').rows;
       const terms = groupReportSearchTerms(search.value);
-      const filtered = Boolean(terms.length || selectedStatus || activityColumn >= 0);
+      const filtered = Boolean(terms.length || selectedStatus || participation || activityColumn >= 0);
       const matchingIds = new Set();
       const conditions = Array.from(condition.options);
       const counts = new Map(conditions.map(option => [option.value, 0]));
@@ -14104,6 +14162,7 @@ function renderSchedule() {
         const name = row.querySelector('[data-report-student-name]')?.textContent;
         const listNumber = row.cells[0].textContent.trim();
         const matchesStudent = (!selectedStatus || row.dataset.reportStatus === selectedStatus)
+          && (!participation || row.dataset.reportParticipation === participation)
           && matchesGroupReportStudent(name, listNumber, terms);
         const cell = row.cells[activityColumn];
         const visibleDelivery = row.querySelector('[data-report-delivery]:not([hidden])');
@@ -14154,6 +14213,7 @@ function renderSchedule() {
       const search = document.getElementById('report-group-student-search');
       search.value = '';
       document.getElementById('report-group-status-filter').value = '';
+      document.getElementById('report-group-participation-filter').value = '';
       document.getElementById('report-group-missing-activity').value = '';
       document.getElementById('report-group-activity-condition').value = 'data-missing-grade';
       search.focus();
@@ -14174,6 +14234,7 @@ function renderSchedule() {
       const activityLabel = activity.value ? condition.selectedOptions[0].dataset.conditionLabel + ' · ' + activity.selectedOptions[0].textContent : '';
       const countLabel = count + (count === 1 ? ' alumno' : ' alumnos');
       const participationRange = document.getElementById('report-group-participation-range').textContent;
+      const participationFilter = selectedReportParticipationLabel();
       document.getElementById('report-group-matches-print-frame')?.remove();
       const frame = document.createElement('iframe');
       frame.id = 'report-group-matches-print-frame';
@@ -14201,7 +14262,7 @@ function renderSchedule() {
           th:nth-child(2), td:nth-child(2) { min-width: 28mm; text-align: left; }
         </style></head><body>
         <h1>Concentrado de calificaciones · Coincidencias</h1>
-        <p>${escapeHTML(context)} · ${escapeHTML(countLabel)}<br>${escapeHTML(date)}<br>${escapeHTML(participationRange)}${activityLabel ? '<br>' + escapeHTML(activityLabel) : ''}</p>
+        <p>${escapeHTML(context)} · ${escapeHTML(countLabel)}<br>${escapeHTML(date)}<br>${escapeHTML(participationRange)}${participationFilter ? '<br>' + escapeHTML('Filtro de participación: ' + participationFilter) : ''}${activityLabel ? '<br>' + escapeHTML(activityLabel) : ''}</p>
         ${table.outerHTML}</body></html>`;
       document.body.appendChild(frame);
     }
@@ -14238,6 +14299,8 @@ function renderSchedule() {
       if (changedGroup) {
         search.value = '';
         document.getElementById('report-group-status-filter').value = '';
+        document.getElementById('report-group-participation-filter').value = '';
+        document.getElementById('report-group-participation-sort').value = '';
       }
       search.dataset.scope = scope;
       const activity = document.getElementById('report-group-missing-activity');
@@ -18119,9 +18182,17 @@ function g378RenderGroupParticipation({host,groupId,studentId,from,to},invalid){
     }
   }
   const totals=invalid?new Map():new Map(g118Rows(groupId,'',from,to).map(row=>[row.student.student_id,row]));
-  for(const row of document.getElementById('report-group-tbody').rows){
+  const rows=document.getElementById('report-group-tbody').rows;
+  let withParticipation=0,totalParticipation=0;
+  for(const [index,row] of Array.from(rows).entries()){
+    row.dataset.listOrder??=String(index);
     const student=row.querySelector('button[data-report-student]')?.dataset.reportStudent;
     const counts=totals.get(student);
+    const total=counts?.total??0;
+    row.dataset.participationTotal=String(total);
+    row.dataset.reportParticipation=invalid?'':total>0?'with':'without';
+    if(total>0) withParticipation++;
+    totalParticipation+=total;
     for(const [kind] of columns){
       let cell=row.querySelector('[data-report-participation="'+kind+'"]');
       if(!cell){
@@ -18130,6 +18201,14 @@ function g378RenderGroupParticipation({host,groupId,studentId,from,to},invalid){
       cell.textContent=invalid?'—':counts?.[kind]??0;
     }
   }
+  for(const [kind,count] of [['with',withParticipation],['without',rows.length-withParticipation],['total',totalParticipation]]){
+    document.getElementById('report-group-participation-'+kind).textContent=invalid?'—':count;
+  }
+  for(const button of document.querySelectorAll('#report-group-participation-shortcuts [data-participation-choice]')){
+    button.disabled=invalid;
+  }
+  sortGroupReportByParticipation();
+  if(document.getElementById('report-group-participation-filter').value) applyGroupReportStudentSearch();
 }
 function g376InvalidParticipationRange({from,to}){
   return Boolean((from&&!g125DateValid(from))||(to&&!g125DateValid(to))||(from&&to&&from>to));
@@ -18197,18 +18276,26 @@ function g119DownloadAcademicCSV(filename, rows, matchingIds = null) {
   const headers = rows[0].concat(['Participaciones individuales',
     'Participaciones en equipo', 'Total participaciones', 'Turno', 'Escuela', 'Participaciones desde', 'Participaciones hasta']);
   if (activity) headers.push('Código de actividad filtrada', 'Actividad filtrada', 'Condición del filtro', 'Estado de entrega');
+  const participationFilter = matchingIds ? selectedReportParticipationLabel() : '';
+  if (participationFilter) headers.push('Filtro de participación');
+  const order = document.getElementById('report-group-participation-sort').value;
+  const data = rows.slice(1).map((row, index) => {
+    const studentId = students[index]?.student_id;
+    const participation = totals.get(studentId) || {individual:0, team:0, total:0};
+    return {row, studentId, participation};
+  }).filter(item => !matchingIds || matchingIds.has(String(item.studentId)));
+  data.sort((a, b) => compareReportParticipation(a.participation.total, b.participation.total, order));
   const result = [headers];
-  rows.slice(1).forEach((row, index) => {
-    if (matchingIds && !matchingIds.has(String(students[index]?.student_id))) return;
-    const participation = totals.get(students[index]?.student_id) || {individual:0, team:0, total:0};
+  for (const {row, studentId, participation} of data) {
     const output = row.concat([participation.individual, participation.team, participation.total], identity, dates);
     if (activity) {
-      const status = deliveries.get(students[index]?.student_id);
+      const status = deliveries.get(studentId);
       output.push(activity.activity_code || '', activity.activity_name || '', condition || '',
         groupReportDeliveryLabel(status));
     }
+    if (participationFilter) output.push(participationFilter);
     result.push(output);
-  });
+  }
   if (matchingIds) {
     if (result.length === 1) return showToast('Sin coincidencias para exportar.');
     filename = filename.replace(/\.csv$/, '_coincidencias.csv');
