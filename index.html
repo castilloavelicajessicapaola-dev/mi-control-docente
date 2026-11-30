@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G394 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G396 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -18482,7 +18482,30 @@ function g120Bars(title,items,options={}){
  return '<article class="g120-chart"><h4>'+escapeHTML(title)+'</h4>'+svg+(options.note?'<p>'+escapeHTML(options.note)+'</p>':'')+'</article>';
 }
 function g120ParticipationData(hostId){const c=g119Context(hostId),rows=g119FilteredRows(hostId),ids=new Set(rows.map(r=>r.student.student_id)),state=g116State(c.groupId),dates=Object.keys(state.sessions||{}).filter(d=>(!c.from||d>=c.from)&&(!c.to||d<=c.to)).sort();return {rows,individual:rows.reduce((n,r)=>n+r.individual,0),team:rows.reduce((n,r)=>n+r.team,0),positive:rows.filter(r=>r.total>0).length,zero:rows.filter(r=>r.total===0).length,dates:dates.map(date=>({label:formatDateForDisplay(date),value:(state.sessions[date].history||[]).filter(e=>ids.has(e.studentId)&&!e.voidedAt&&e.status==='participated').length}))};}
-function g120ParticipationCharts(hostId){const c=g119Context(hostId);if(g376InvalidParticipationRange(c))return '<p>Corrige el rango de fechas para ver las gráficas.</p>';const d=g120ParticipationData(hostId);if(!d.rows.length)return '<p>Sin alumnos que coincidan con los filtros.</p>';return '<h3>Gráficas de participación</h3><p>Corresponden a los alumnos y fechas mostrados. Cada participación en equipo cuenta una vez por integrante marcado.</p><div class="g120-grid">'+g120Bars('Participaciones por origen',[{label:'Individuales',value:d.individual},{label:'En equipo, por integrante',value:d.team}])+g120Bars('Alumnos con y sin participación',[{label:'Con participaciones',value:d.positive},{label:'Sin participaciones',value:d.zero}],{note:'Cantidad de alumnos, no de intervenciones.'})+'</div>'+g120Bars('Evolución por fecha',d.dates,{note:'Solo fechas con sesión guardada. Las fechas sin sesión no representan cero participaciones.'})+'<details><summary>Comparar participaciones por alumno</summary>'+g120Bars('Total de participaciones por alumno',d.rows.map(r=>({label:'#'+(r.student.student_number||'-')+' '+r.student.full_name,value:r.total})))+'</details>';}
+function g120ParticipationCharts(hostId) {
+  const context = g119Context(hostId);
+  if (g376InvalidParticipationRange(context)) return '<p>Corrige el rango de fechas para ver las gráficas.</p>';
+  const data = g120ParticipationData(hostId);
+  if (!data.rows.length) return '<p>Sin alumnos que coincidan con los filtros.</p>';
+
+  const origin = g120Pie('Participaciones por origen', [
+    {label:'Individuales', value:data.individual, color:'#16735e'},
+    {label:'En equipo', value:data.team, color:'#4f62a3'}
+  ], {totalLabel:'Participaciones', note:'Cada registro de equipo cuenta una vez por integrante marcado.'});
+  const reach = g120Pie('Alumnos con y sin participación', [
+    {label:'Con participación', value:data.positive, color:'#16735e'},
+    {label:'Sin participación registrada', value:data.zero, color:'#64748b'}
+  ], {totalLabel:'Alumnos', note:'Cada alumno se cuenta una vez en el rango seleccionado.'});
+  const byDate = g120Bars('Evolución por fecha', data.dates, {
+    note:'Solo fechas con sesión guardada. Las fechas sin sesión no representan cero participaciones.'
+  });
+  const byStudent = g120Bars('Total de participaciones por alumno', data.rows.map(row => ({
+    label:'#'+(row.student.student_number||'-')+' '+row.student.full_name, value:row.total
+  })));
+  return '<h3>Gráficas de participación</h3><p>Corresponden a los alumnos y fechas mostrados.</p>'
+    +'<div class="g120-grid">'+origin+reach+'</div>'+byDate
+    +'<details><summary>Comparar participaciones por alumno</summary>'+byStudent+'</details>';
+}
 const g120OriginalRenderRows=g119RenderRows;
 g119RenderRows=function(hostId){g120OriginalRenderRows(hostId);const host=document.getElementById(hostId);let charts=host.querySelector('[data-g120-charts]');if(!charts){charts=document.createElement('section');charts.dataset.g120Charts='';charts.className='g120-charts';host.querySelector('.g118-scroll').before(charts);}charts.innerHTML=g120ParticipationCharts(hostId);};
 const g120OriginalPrintHTML=g119PrintHTML;
@@ -18524,25 +18547,86 @@ function g120Pie(title, items, {note, totalLabel}) {
   return g121AddChartActions('<article class="g120-chart g120-pie"><h4>'+escapeHTML(title)+'</h4>'+svg
     +(total ? '' : '<p>Sin datos registrados para esta gráfica.</p>')+'<p>'+escapeHTML(note)+'</p></article>');
 }
-function g120AcademicCharts(){const host=document.getElementById('g120-academic-charts');if(!host)return;const type=document.getElementById('report-type-select')?.value,groupId=document.getElementById('report-group-select')?.value||activeGroupId,period=document.getElementById('report-trimester-select')?.value||'T1';host.hidden=!['GROUP','STUDENT','GLOBAL'].includes(type);if(host.hidden)return;let html='<h3>Gráficas del reporte académico</h3><p>Calificaciones del periodo '+escapeHTML(period==='ANNUAL'?'anual':period)+'. Los valores sin calificación se conservan como pendientes.</p>';
- if(type==='GLOBAL'){html+=g120Bars('Promedio por grupo',getFilteredGlobalReportGroups().map(g=>{
-   const [shift, school] = reportGroupIdentity(g);
-   return {label:[shift,formatGradeDisplay(g.grade,g.group_name),school,g.subject].filter(Boolean).join(' · '),value:getGroupAcademicAverage(g.group_id,period)};
- }).filter(r=>r.value!==null&&r.value!==undefined),{note:'Los grupos sin promedio no se grafican. Cada grupo conserva su escala de evaluación.'});}
- else{const sid=document.getElementById('report-student-select')?.value,students=localData.students.filter(s=>s.group_id===groupId&&s.status!=='INACTIVE'&&(type!=='STUDENT'||s.student_id===sid)),cfg=getEvaluationConfig(groupId),pass=Number(cfg.passing_grade??6);let pending=0,below=0,above=0;for(const s of students){const avg=period==='ANNUAL'?getAnnualAverageForStudent(s.student_id,groupId):getStudentTrimesterEvaluation(s.student_id,groupId,period,false).average;if(avg===null||avg===undefined||!Number.isFinite(Number(avg)))pending++;else if(Number(avg)>=pass)above++;else below++;}html+='<div class="g120-grid">'+g120Pie('Distribución de resultados',[
-   {label:'Alcanza criterio',value:above,color:'#16735e'},
-   {label:'Requiere seguimiento',value:below,color:'#b45309'},
-   {label:'Sin calificación',value:pending,color:'#64748b'}
- ],{totalLabel:'Alumnos',note:'Criterio de aprobación configurado: '+pass+'.'});const ids=new Set(students.map(s=>s.student_id)),counts={P:0,R:0,F:0,FJ:0,RJ:0,SA:0};for(const a of localData.attendance.filter(a=>a.group_id===groupId&&ids.has(a.student_id)))if(a.attendance_status in counts)counts[a.attendance_status]++;const attendance = [
-   {label:'Presente',value:counts.P,color:'#16735e'},
-   {label:'Retardo',value:counts.R,color:'#b45309'},
-   {label:'Falta',value:counts.F,color:'#b54355'},
-   {label:'Falta justificada',value:counts.FJ,color:'#4f62a3'},
-   {label:'Retardo justificado',value:counts.RJ,color:'#7861ab'},
-   {label:'Salida anticipada',value:counts.SA,color:'#356c9e'}
- ];
- html+=g120Pie('Registros de asistencia acumulados',attendance,{totalLabel:'Registros',note:'Incluye todas las fechas registradas, independientemente del trimestre.'})+'</div>';}
- host.innerHTML=html;
+function g120AcademicResultPie(title, counts, totalLabel, note) {
+  return g120Pie(title, [
+    {label:'Alcanza criterio', value:counts.above, color:'#16735e'},
+    {label:'Requiere seguimiento', value:counts.below, color:'#b45309'},
+    {label:totalLabel==='Grupos'?'Sin promedio':'Sin calificación', value:counts.pending, color:'#64748b'}
+  ], {totalLabel, note});
+}
+
+function g120AcademicAttendancePie(records, note) {
+  const counts = {P:0, R:0, F:0, FJ:0, RJ:0, SA:0};
+  for (const {attendance_status:status} of records) {
+    if (Object.hasOwn(counts, status)) counts[status]++;
+  }
+  return g120Pie('Registros de asistencia acumulados', [
+    {label:'Presente', value:counts.P, color:'#16735e'},
+    {label:'Retardo', value:counts.R, color:'#b45309'},
+    {label:'Falta', value:counts.F, color:'#b54355'},
+    {label:'Falta justificada', value:counts.FJ, color:'#4f62a3'},
+    {label:'Retardo justificado', value:counts.RJ, color:'#7861ab'},
+    {label:'Salida anticipada', value:counts.SA, color:'#356c9e'}
+  ], {totalLabel:'Registros', note});
+}
+
+function g120AcademicCharts() {
+  const host = document.getElementById('g120-academic-charts');
+  if (!host) return;
+  const type = document.getElementById('report-type-select')?.value;
+  host.hidden = !['GROUP', 'STUDENT', 'GLOBAL'].includes(type);
+  if (host.hidden) return;
+  const period = document.getElementById('report-trimester-select')?.value || 'T1';
+  const heading = '<h3>Gráficas del reporte académico</h3><p>Calificaciones del periodo '
+    + escapeHTML(period==='ANNUAL'?'anual':period) + '. Los valores sin calificación se conservan como pendientes.</p>';
+  const counts = {above:0, below:0, pending:0};
+
+  if (type === 'GLOBAL') {
+    const groups = getFilteredGlobalReportGroups();
+    const groupIds = new Set(groups.map(group => group.group_id));
+    const averages = [];
+    for (const group of groups) {
+      const average = getGroupAcademicAverage(group.group_id, period);
+      if (average === null || average === undefined || !Number.isFinite(Number(average))) {
+        counts.pending++;
+        continue;
+      }
+      const pass = Number(getEvaluationConfig(group.group_id).passing_grade ?? 6);
+      counts[Number(average) >= pass ? 'above' : 'below']++;
+      const [shift, school] = reportGroupIdentity(group);
+      averages.push({
+        label:[shift, formatGradeDisplay(group.grade, group.group_name), school, group.subject].filter(Boolean).join(' · '),
+        value:average
+      });
+    }
+    const results = g120AcademicResultPie('Distribución de resultados por grupo', counts, 'Grupos',
+      'El promedio de cada grupo se compara con su propio criterio de aprobación.');
+    const attendance = g120AcademicAttendancePie(localData.attendance.filter(record => groupIds.has(record.group_id)),
+      'Incluye todas las fechas de los grupos que coinciden con los filtros.');
+    host.innerHTML = heading + '<div class="g120-grid">' + results + attendance + '</div>'
+      + g120Bars('Promedio por grupo', averages, {note:'Cada grupo conserva su escala de evaluación.'});
+    return;
+  }
+
+  const groupId = document.getElementById('report-group-select')?.value || activeGroupId;
+  const studentId = document.getElementById('report-student-select')?.value;
+  const students = localData.students.filter(student => student.group_id === groupId && student.status !== 'INACTIVE'
+    && (type !== 'STUDENT' || student.student_id === studentId));
+  const pass = Number(getEvaluationConfig(groupId).passing_grade ?? 6);
+  for (const student of students) {
+    const average = period === 'ANNUAL'
+      ? getAnnualAverageForStudent(student.student_id, groupId)
+      : getStudentTrimesterEvaluation(student.student_id, groupId, period, false).average;
+    if (average === null || average === undefined || !Number.isFinite(Number(average))) counts.pending++;
+    else counts[Number(average) >= pass ? 'above' : 'below']++;
+  }
+  const ids = new Set(students.map(student => student.student_id));
+  const results = g120AcademicResultPie('Distribución de resultados', counts, 'Alumnos',
+    'Criterio de aprobación configurado: '+pass+'.');
+  const attendance = g120AcademicAttendancePie(localData.attendance.filter(record =>
+    record.group_id === groupId && ids.has(record.student_id)),
+    'Incluye todas las fechas registradas, independientemente del trimestre.');
+  host.innerHTML = heading + '<div class="g120-grid">' + results + attendance + '</div>';
 }
 const g120OriginalReports=renderReports;renderReports=function(){g120OriginalReports();g120AcademicCharts();};
 {const style=document.createElement('style');style.textContent=g120ChartCSS+'.g118-report{border:1px solid #d9e1da;border-radius:20px;background:white;padding:20px;margin:16px 0;color:#172226}.g118-report h3{font-size:20px;font-weight:700}.g118-toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.g118-toolbar label{display:flex;flex-direction:column;font-size:12px;max-width:100%}.g118-toolbar input,.g118-toolbar button,.g118-toolbar select{padding:8px;border:1px solid #b6c7bc;border-radius:8px;background:white;max-width:100%}.g118-report p{font-size:12px;margin:12px 0;color:#58696e}.g118-scroll{overflow:auto}.g118-report table{width:100%;border-collapse:collapse;min-width:520px}.g118-report td,.g118-report th{padding:10px;border-bottom:1px solid #d9e1da;text-align:center;font-size:12px}.g118-report th:first-child{text-align:left}.g119-events{list-style:disc;padding-left:18px;max-width:500px;font-weight:400}.g119-events li{padding:8px 0;font-size:12px;overflow-wrap:anywhere}.g118-report summary{color:#145b4b;cursor:pointer;font-size:11px;font-weight:400;margin-top:6px}@media print{.g118-toolbar{display:none!important}.g118-scroll{overflow:visible}.g118-report table{min-width:0}}';document.head.appendChild(style);}
