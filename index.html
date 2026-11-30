@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G396 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G399 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -2520,6 +2520,18 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               </section>
               <div>
                 <h3 class="font-bold text-lg mb-3">Actividades del periodo</h3>
+                <div class="no-print mb-2 max-w-xs">
+                  <label for="report-student-delivery-filter" class="block text-xs font-bold text-[#66767a]">Filtrar por entrega</label>
+                  <select id="report-student-delivery-filter" class="mt-1 w-full rounded-xl border border-[#c7d3c8] bg-white px-3 py-2 text-sm" aria-controls="report-student-activities-tbody" onchange="renderReports()">
+                    <option value="">Todas las actividades</option>
+                    <option value="AT">A tiempo</option>
+                    <option value="TA">Tardía</option>
+                    <option value="JU">Justificada</option>
+                    <option value="SE">Sin entregar</option>
+                    <option value="UNRECORDED">Sin estado registrado</option>
+                  </select>
+                </div>
+                <p id="report-student-delivery-status" class="mb-2 text-sm text-[#526267]" role="status"></p>
                 <div class="overflow-x-auto"><table class="w-full text-left text-sm border-collapse"><thead><tr class="border-b bg-slate-100"><th class="p-2">Código</th><th class="p-2">Actividad</th><th class="p-2">Tipo</th><th class="p-2">Entrega</th><th class="p-2">Calificación</th></tr></thead><tbody id="report-student-activities-tbody"></tbody></table></div>
               </div>
               <div>
@@ -14523,6 +14535,27 @@ function renderSchedule() {
         totals?.lastParticipationDate ? formatDateForDisplay(totals.lastParticipationDate) : '—';
     }
 
+    function showStudentDeliveryStatus(status) {
+      if (document.getElementById('report-type-select')?.value !== 'STUDENT') return;
+      const filter = document.getElementById('report-student-delivery-filter');
+      filter.value = filter.value === status ? '' : status;
+      renderReports();
+      filter.focus({preventScroll:true});
+      filter.scrollIntoView({block:'center'});
+    }
+
+    function getStudentReportActivities(studentId, groupId, period) {
+      const filter = document.getElementById('report-student-delivery-filter').value;
+      const results = new Map(localData.activity_results.filter(result => result.student_id === studentId)
+        .map(result => [result.activity_id, result]));
+      const activities = getOrderedReportActivities(groupId, period);
+      const matching = activities.map(activity => {
+        const result = results.get(activity.activity_id);
+        return {activity, result, status:String(result?.delivery_status ?? '').trim()};
+      }).filter(({status}) => !filter || status === (filter === 'UNRECORDED' ? '' : filter));
+      return {filter, matching, total:activities.length};
+    }
+
     function renderStudentReport(studentId,groupId,period,cfg) {
       const s=localData.students.find(x=>x.student_id===studentId); if(!s) return;
       const group=localData.groups.find(g=>g.group_id===groupId); const school=group?localData.schools.find(x=>x.school_id===group.school_id):null;
@@ -14531,9 +14564,22 @@ function renderSchedule() {
       const sum=getStudentAttendanceSummary(studentId);
       document.getElementById('report-student-attendance').textContent=sum.percentage===null?'—':`${Math.round(sum.percentage)}%`;
       document.getElementById('report-student-attendance-detail').textContent=`P ${sum.counts.P} · F ${sum.counts.F} · R ${sum.counts.R} · FJ ${sum.counts.FJ} · RJ ${sum.counts.RJ} · SA ${sum.counts.SA}`;
-      const acts=getOrderedReportActivities(groupId,period);
-      const tbody=document.getElementById('report-student-activities-tbody');
-      tbody.innerHTML=acts.length?acts.map(a=>{const r=localData.activity_results.find(x=>x.activity_id===a.activity_id&&x.student_id===studentId); const labels={ACTIVITY:'Actividad',PROJECT:'Proyecto',EVALUATION:'Evaluación',RECOVERY:'Recuperación'}; return `<tr class="border-b"><td class="p-2 font-bold">${escapeHTML(a.activity_code||'—')}</td><td class="p-2">${escapeHTML(a.activity_name)}</td><td class="p-2">${labels[a.activity_type]||a.activity_type}</td><td class="p-2">${r?.delivery_status||'—'}</td><td class="p-2">${r && r.grade!==null && r.grade!==undefined && r.grade!=='' ? Number(r.grade).toFixed(1) : '—'}</td></tr>`;}).join(''):'<tr><td colspan="5" class="p-4 text-center text-[#66767a]">Sin actividades en el periodo.</td></tr>';
+      const {filter, matching, total} = getStudentReportActivities(studentId, groupId, period);
+      const filterLabel = filter === 'UNRECORDED' ? 'Sin estado registrado' : deliveryStatusLabel(filter);
+      document.getElementById('report-student-delivery-status').textContent = filter
+        ? matching.length+' de '+total+' actividades · '+filterLabel : '';
+      const tbody = document.getElementById('report-student-activities-tbody');
+      tbody.innerHTML = matching.map(({activity, result, status}) => {
+        const grade = result?.grade;
+        return `<tr class="border-b">
+          <td class="p-2 font-bold">${escapeHTML(activity.activity_code||'—')}</td>
+          <td class="p-2">${escapeHTML(activity.activity_name)}</td>
+          <td class="p-2">${escapeHTML(activityTypeLabel(activity.activity_type))}</td>
+          <td class="p-2">${escapeHTML(deliveryStatusLabel(status))}</td>
+          <td class="p-2">${grade===undefined||grade===null||grade===''?'—':Number(grade).toFixed(1)}</td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="5" class="p-4 text-center text-[#66767a]">'
+        + (filter ? 'Sin actividades con este estado de entrega.' : 'Sin actividades en el periodo.') + '</td></tr>';
       const vals=['T1','T2','T3'].map(t=>getStudentTrimesterEvaluation(studentId,groupId,t,false).average); const annual=getAnnualAverageForStudent(studentId,groupId); const status=annual===null?'Pendiente':(annual>=cfg.passing_grade?'Aprobado':'Requiere seguimiento');
       document.getElementById('report-student-annual-tbody').innerHTML=`<tr>${vals.map(v=>`<td class="p-2">${reportGradeDisplay(v)}</td>`).join('')}<td class="p-2 font-bold">${reportGradeDisplay(annual)}</td><td class="p-2 font-bold">${status}</td></tr>`;
     }
@@ -14562,10 +14608,11 @@ function renderSchedule() {
         const school=group?localData.schools.find(row=>row.school_id===group.school_id):null;
         const shift=group?groupShiftBadge(group.shift)[1]:'';
         const rows=[['Alumno','Grupo','Periodo','Actividad','Tipo','Entrega','Calificación','Turno','Escuela','Código']];
-        for(const activity of getOrderedReportActivities(groupId,period)){
-          const result=localData.activity_results.find(row=>row.activity_id===activity.activity_id&&row.student_id===sid);
+        const {filter, matching} = getStudentReportActivities(sid, groupId, period);
+        if (filter && !matching.length) return showToast('Sin actividades con este estado de entrega para exportar.');
+        for(const {activity, result, status} of matching){
           rows.push([student.full_name,group?formatGradeDisplay(group.grade,group.group_name):'',period,activity.activity_name,
-            activity.activity_type,result?.delivery_status||'',result?.grade??'',shift,school?.school_name||'',activity.activity_code||'']);
+            activity.activity_type,status,result?.grade??'',shift,school?.school_name||'',activity.activity_code||'']);
         }
         if(rows.length===1) rows.push([student.full_name,group?formatGradeDisplay(group.grade,group.group_name):'',period,'','','','',shift,school?.school_name||'','']);
         g119DownloadAcademicCSV('reporte_'+(student.full_name||'alumno').replace(/\s+/g,'_')+'_'+resolveReportCycleYear()+'_'+period+'.csv',rows);
@@ -18510,7 +18557,7 @@ const g120OriginalRenderRows=g119RenderRows;
 g119RenderRows=function(hostId){g120OriginalRenderRows(hostId);const host=document.getElementById(hostId);let charts=host.querySelector('[data-g120-charts]');if(!charts){charts=document.createElement('section');charts.dataset.g120Charts='';charts.className='g120-charts';host.querySelector('.g118-scroll').before(charts);}charts.innerHTML=g120ParticipationCharts(hostId);};
 const g120OriginalPrintHTML=g119PrintHTML;
 g119PrintHTML=function(hostId){const doc=new DOMParser().parseFromString(g120OriginalPrintHTML(hostId),'text/html'),style=doc.createElement('style');style.textContent=g120ChartCSS;doc.head.appendChild(style);const charts=doc.createElement('section');charts.className='g120-charts';charts.innerHTML=g120ParticipationCharts(hostId);charts.querySelectorAll('details').forEach(e=>e.open=true);doc.querySelector('table').before(charts);return '<!doctype html>'+doc.documentElement.outerHTML;};
-const g120ChartCSS='.g120-charts{margin:18px 0}.g120-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.g120-chart{background:#fff;border:1px solid #d9e1da;border-radius:14px;padding:14px;margin:10px 0;min-width:0;break-inside:avoid}.g120-chart h4{font-size:14px;font-weight:700;margin:0 0 8px}.g120-chart svg{display:block;width:100%;height:auto;min-width:420px}.g120-chart.g120-pie svg{min-width:0;max-width:410px;margin-inline:auto}.g120-chart{overflow-x:auto}.g120-charts h3{font-size:20px;font-weight:700}.g120-charts p{font-size:12px;color:#58696e;margin:8px 0}.g120-charts summary{cursor:pointer;color:#145b4b;font-size:13px}@media(max-width:760px){.g120-grid{grid-template-columns:1fr}}@media print{.g120-grid{display:block}.g120-chart{overflow:visible}.g120-chart svg{min-width:0;width:100%}}';
+const g120ChartCSS='.g120-charts{margin:18px 0}.g120-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.g120-chart{background:#fff;border:1px solid #d9e1da;border-radius:14px;padding:14px;margin:10px 0;min-width:0;break-inside:avoid}.g120-chart h4{font-size:14px;font-weight:700;margin:0 0 8px}.g120-chart svg{display:block;width:100%;height:auto;min-width:420px}.g120-chart.g120-pie svg{min-width:0;max-width:410px;margin-inline:auto}.g120-pie button[data-delivery-status][aria-pressed=true]{background:#e3f0e6;border-color:#145b4b}@media screen and (min-width:1280px){.g120-academic-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}.g120-chart{overflow-x:auto}.g120-charts h3{font-size:20px;font-weight:700}.g120-charts p{font-size:12px;color:#58696e;margin:8px 0}.g120-charts summary{cursor:pointer;color:#145b4b;font-size:13px}@media(max-width:760px){.g120-grid{grid-template-columns:1fr}}@media print{.g120-grid{display:block}.g120-chart{overflow:visible}.g120-chart svg{min-width:0;width:100%}}';
 function g120Pie(title, items, {note, totalLabel}) {
   const total = items.reduce((sum, item) => sum + item.value, 0);
   const number = new Intl.NumberFormat('es-MX');
@@ -18570,6 +18617,43 @@ function g120AcademicAttendancePie(records, note) {
   ], {totalLabel:'Registros', note});
 }
 
+function g120AcademicDeliveryPie(groupIds, students, period, showActivityLinks = false) {
+  const activityGroups = new Map();
+  for (const groupId of groupIds) {
+    for (const activity of getOrderedReportActivities(groupId, period)) {
+      activityGroups.set(activity.activity_id, groupId);
+    }
+  }
+  const studentGroups = new Map(students.map(student => [student.student_id, student.group_id]));
+  const counts = {AT:0, TA:0, JU:0, SE:0};
+  for (const result of localData.activity_results) {
+    const groupId = activityGroups.get(result.activity_id);
+    if (groupId === undefined || studentGroups.get(result.student_id) !== groupId) continue;
+    const status = String(result.delivery_status ?? '').trim();
+    if (Object.hasOwn(counts, status)) counts[status]++;
+  }
+  const chart = g120Pie('Estados de entrega del periodo', [
+    {label:deliveryStatusLabel('AT'), value:counts.AT, color:'#16735e'},
+    {label:deliveryStatusLabel('TA'), value:counts.TA, color:'#b45309'},
+    {label:deliveryStatusLabel('JU'), value:counts.JU, color:'#4f62a3'},
+    {label:deliveryStatusLabel('SE'), value:counts.SE, color:'#b54355'}
+  ], {totalLabel:'Registros', note:'Incluye estados capturados en actividades activas del periodo.'});
+  if (!showActivityLinks) return chart;
+
+  const selected = document.getElementById('report-student-delivery-filter').value;
+  const buttons = Object.entries(counts).map(([status, count]) => `
+    <button type="button" class="rounded-xl border border-[#c7d3c8] bg-white px-3 py-2 text-xs font-semibold text-[#145b4b] disabled:opacity-50"
+      data-delivery-status="${status}" aria-pressed="${selected===status}" aria-controls="report-student-activities-tbody"
+      onclick="showStudentDeliveryStatus(this.dataset.deliveryStatus)" ${count ? '' : 'disabled'}>
+      ${escapeHTML(deliveryStatusLabel(status))}
+    </button>`).join('');
+  return chart.replace('</article>', `
+    <div class="no-print mt-3">
+      <p class="font-semibold">Ver actividades por estado</p>
+      <div class="flex flex-wrap gap-2" role="group" aria-label="Ver actividades por estado de entrega">${buttons}</div>
+    </div></article>`);
+}
+
 function g120AcademicCharts() {
   const host = document.getElementById('g120-academic-charts');
   if (!host) return;
@@ -18603,7 +18687,9 @@ function g120AcademicCharts() {
       'El promedio de cada grupo se compara con su propio criterio de aprobación.');
     const attendance = g120AcademicAttendancePie(localData.attendance.filter(record => groupIds.has(record.group_id)),
       'Incluye todas las fechas de los grupos que coinciden con los filtros.');
-    host.innerHTML = heading + '<div class="g120-grid">' + results + attendance + '</div>'
+    const students = localData.students.filter(student => groupIds.has(student.group_id) && student.status !== 'INACTIVE');
+    const deliveries = g120AcademicDeliveryPie(groupIds, students, period);
+    host.innerHTML = heading + '<div class="g120-grid g120-academic-grid">' + results + attendance + deliveries + '</div>'
       + g120Bars('Promedio por grupo', averages, {note:'Cada grupo conserva su escala de evaluación.'});
     return;
   }
@@ -18626,7 +18712,8 @@ function g120AcademicCharts() {
   const attendance = g120AcademicAttendancePie(localData.attendance.filter(record =>
     record.group_id === groupId && ids.has(record.student_id)),
     'Incluye todas las fechas registradas, independientemente del trimestre.');
-  host.innerHTML = heading + '<div class="g120-grid">' + results + attendance + '</div>';
+  const deliveries = g120AcademicDeliveryPie([groupId], students, period, type === 'STUDENT' && students.length === 1);
+  host.innerHTML = heading + '<div class="g120-grid g120-academic-grid">' + results + attendance + deliveries + '</div>';
 }
 const g120OriginalReports=renderReports;renderReports=function(){g120OriginalReports();g120AcademicCharts();};
 {const style=document.createElement('style');style.textContent=g120ChartCSS+'.g118-report{border:1px solid #d9e1da;border-radius:20px;background:white;padding:20px;margin:16px 0;color:#172226}.g118-report h3{font-size:20px;font-weight:700}.g118-toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.g118-toolbar label{display:flex;flex-direction:column;font-size:12px;max-width:100%}.g118-toolbar input,.g118-toolbar button,.g118-toolbar select{padding:8px;border:1px solid #b6c7bc;border-radius:8px;background:white;max-width:100%}.g118-report p{font-size:12px;margin:12px 0;color:#58696e}.g118-scroll{overflow:auto}.g118-report table{width:100%;border-collapse:collapse;min-width:520px}.g118-report td,.g118-report th{padding:10px;border-bottom:1px solid #d9e1da;text-align:center;font-size:12px}.g118-report th:first-child{text-align:left}.g119-events{list-style:disc;padding-left:18px;max-width:500px;font-weight:400}.g119-events li{padding:8px 0;font-size:12px;overflow-wrap:anywhere}.g118-report summary{color:#145b4b;cursor:pointer;font-size:11px;font-weight:400;margin-top:6px}@media print{.g118-toolbar{display:none!important}.g118-scroll{overflow:visible}.g118-report table{min-width:0}}';document.head.appendChild(style);}
