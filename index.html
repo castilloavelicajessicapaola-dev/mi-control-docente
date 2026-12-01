@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G430 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G434 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -1099,6 +1099,23 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
             <h3 class="serif text-2xl font-bold text-[#145b4b]">Concentrado anual de calificaciones reportadas a Secretaría</h3>
             <p id="secretariat-annual-scope" class="font-semibold"></p>
             <p id="secretariat-annual-progress" class="text-sm font-semibold" aria-live="polite"></p>
+            <details class="rounded-lg border p-3">
+              <summary class="cursor-pointer text-sm font-bold">Pegar notas desde Excel</summary>
+              <p class="my-2 text-sm">Abre la plantilla en Excel y llena las calificaciones que quieras cargar. Copia las dos columnas en el mismo orden. Las calificaciones vacías se omiten.</p>
+              <label class="text-sm">Trimestre <select id="secretariat-paste-term" class="rounded-lg border p-1"><option value="T1">T1</option><option value="T2">T2</option><option value="T3">T3</option></select></label>
+              <label class="mt-2 block text-sm">Datos de Excel<textarea id="secretariat-paste-text" rows="4" class="mt-1 block w-full rounded-lg border p-2 font-mono text-sm"></textarea></label>
+              <button id="secretariat-paste-prepare" type="button" class="mt-2 rounded-lg border px-3 py-2 text-sm font-bold disabled:opacity-50" disabled>Preparar notas</button>
+              <button id="secretariat-paste-template" type="button" class="mt-2 rounded-lg border px-3 py-2 text-sm font-bold disabled:opacity-50" disabled>Descargar plantilla para Excel (CSV)</button>
+              <p id="secretariat-paste-status" role="status" class="mt-2 text-sm"></p>
+              <div id="secretariat-paste-preview" hidden>
+                <div class="max-h-64 overflow-auto"><table class="w-full text-left text-sm">
+                  <thead class="bg-slate-50"><tr><th scope="col" class="p-2">N.º</th><th scope="col" class="p-2">Alumno</th><th scope="col" class="p-2">Nota guardada</th><th scope="col" class="p-2">Borrador actual</th><th scope="col" class="p-2">Nota pegada</th></tr></thead>
+                  <tbody id="secretariat-paste-preview-rows"></tbody>
+                </table></div>
+                <button id="secretariat-paste-apply" type="button" class="mt-2 rounded-lg bg-[#145b4b] px-3 py-2 text-sm font-bold text-white">Cargar notas a la tabla</button>
+                <button id="secretariat-paste-cancel" type="button" class="mt-2 rounded-lg border px-3 py-2 text-sm">Cancelar vista previa</button>
+              </div>
+            </details>
             <div class="flex flex-wrap items-center gap-2">
               <label for="secretariat-annual-filter" class="text-sm font-semibold">Mostrar alumnos</label>
               <select id="secretariat-annual-filter" class="rounded-lg border px-3 py-2 text-sm">
@@ -1114,6 +1131,9 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
                   <option value="diff-T3">Con diferencias en T3</option>
                 </optgroup>
               </select>
+              <label class="text-sm font-semibold">Buscar alumno
+                <input id="secretariat-annual-search" type="search" autocomplete="off" class="rounded-lg border px-3 py-2 text-sm font-normal" placeholder="Nombre o número de lista">
+              </label>
               <p id="secretariat-annual-filter-count" role="status" class="text-sm text-[#66767a]"></p>
               <label class="inline-flex items-center gap-2 text-sm font-semibold"><input id="secretariat-annual-compare" type="checkbox"> Comparar con el cuaderno</label>
             </div>
@@ -24536,17 +24556,23 @@ function secretariatAnnualProgress(students, columns) {
 
 function filterSecretariatAnnualRows() {
   const filter=document.getElementById('secretariat-annual-filter').value;
+  const query=g131Normalize(document.getElementById('secretariat-annual-search').value).trim();
+  const listNumber=/^\d+$/.test(query);
+  const tokens=query.split(/\s+/).filter(Boolean);
   const rows=[...document.getElementById('secretariat-annual-rows').rows];
   const checkDifferences=filter.startsWith('diff-');
   const selected=checkDifferences?filter.slice(5):filter;
   let shown=0;
   for (const row of rows) {
     const terms=checkDifferences?row.dataset.differentTerms:row.dataset.pendingTerms;
-    row.hidden=!(filter==='all'||(['any','pending'].includes(selected)?Boolean(terms):terms.split(' ').includes(selected)));
+    const matchesFilter=filter==='all'||(['any','pending'].includes(selected)?Boolean(terms):terms.split(' ').includes(selected));
+    const matchesQuery=listNumber ? row.dataset.listNumber!=='' && Number(row.dataset.listNumber)===Number(query)
+      : tokens.every(token=>row.dataset.studentName.includes(token));
+    row.hidden=!(matchesFilter&&matchesQuery);
     if (!row.hidden) shown++;
   }
   document.getElementById('secretariat-annual-filter-count').textContent=rows.length
-    ? (shown ? 'Mostrando '+shown+' de '+rows.length+' alumnos.' : checkDifferences ? 'Sin diferencias en esta selección.' : 'Sin alumnos con notas pendientes en esta selección.') : '';
+    ? (shown ? 'Mostrando '+shown+' de '+rows.length+' alumnos.' : query ? 'Sin alumnos que coincidan con la búsqueda y el filtro.' : checkDifferences ? 'Sin diferencias en esta selección.' : 'Sin alumnos con notas pendientes en esta selección.') : '';
 }
 
 function secretariatAnnualMove(event) {
@@ -24650,15 +24676,144 @@ function exportSecretariatDifferencesCSV() {
   status.textContent='CSV de diferencias descargado con las notas guardadas de '+terms.join(', ')+'.';
 }
 
+function secretariatListNumberMap(students) {
+  const byNumber=new Map();
+  for (const student of students) {
+    const number=Number(student.student_number);
+    if (!Number.isSafeInteger(number)||number<1) continue;
+    byNumber.set(number,byNumber.has(number)?null:student.student_id);
+  }
+  return byNumber;
+}
+
+function readSecretariatGradePaste(text,students) {
+  const byNumber=secretariatListNumberMap(students);
+  const seen=new Set(),rows=[];
+  let first=true;
+  for (const [index,line] of text.split(/\r\n?|\n/).entries()) {
+    if (!line.trim()) continue;
+    const cells=line.split('\t').map(cell=>cell.trim());
+    const [numberText,raw]=cells;
+    const label='Fila '+(index+1)+' · ';
+    if (cells.length!==2) throw Error(label+'pega dos columnas de Excel.');
+    const header=first && /^(?:numero(?: de lista)?|n\.?[º°]|no\.?|lista)$/.test(g131Normalize(numberText)) &&
+      /^(?:calificacion|nota)$/.test(g131Normalize(raw));
+    first=false;
+    if (header || raw==='') continue;
+    const number=Number(numberText);
+    if (!/^\d+$/.test(numberText)||!Number.isSafeInteger(number)||number<1) throw Error(label+'revisa el número de lista.');
+    if (seen.has(number)) throw Error(label+'el número de lista '+number+' está repetido.');
+    if (!byNumber.get(number)) throw Error(label+'el número '+number+' está ausente o duplicado en el grupo.');
+    try {secretariatGradeValue(raw);}
+    catch (error) {throw Error(label+error.message);}
+    seen.add(number);
+    rows.push({id:byNumber.get(number),raw});
+  }
+  if (!rows.length) throw Error('Pega al menos una fila con número de lista y calificación.');
+  return rows;
+}
+
+function downloadSecretariatPasteTemplate() {
+  const group=secretariatAnnualGroup();
+  if (!group||secretariatSaving) return;
+  const term=document.getElementById('secretariat-paste-term').value;
+  const key=secretariatGradeKey(group.group_id,term);
+  const students=secretariatRoster(group.group_id,[key],false);
+  const unique=[...secretariatListNumberMap(students)].filter(([,id])=>id!==null);
+  const status=document.getElementById('secretariat-paste-status');
+  if (!unique.length) {status.textContent='El grupo no tiene números de lista únicos para la plantilla.';return;}
+  const groupLabel=formatGradeDisplay(group.grade,group.group_name).replace(/[^a-zA-Z0-9_-]+/g,'_');
+  downloadCSV('Plantilla_Secretaria_'+groupLabel+'_'+term+'.csv',
+    [['Número de lista','Calificación'],...unique.map(([number])=>[number,''])]);
+  const omitted=students.length-unique.length;
+  status.textContent='Plantilla descargada para '+term+'.'+
+    (omitted?' Se omitieron '+omitted+' alumnos con números de lista inválidos o repetidos.':'');
+}
+
+let secretariatPastePreview=null;
+
+function clearSecretariatPastePreview() {
+  secretariatPastePreview=null;
+  document.getElementById('secretariat-paste-preview').hidden=true;
+  document.getElementById('secretariat-paste-preview-rows').replaceChildren();
+  document.getElementById('secretariat-paste-status').textContent='';
+}
+
+function prepareSecretariatGradePaste() {
+  if (secretariatSaving) return;
+  clearSecretariatPastePreview();
+  const group=secretariatAnnualGroup();
+  if (!group) return;
+  const input=document.getElementById('secretariat-paste-text');
+  const status=document.getElementById('secretariat-paste-status');
+  const term=document.getElementById('secretariat-paste-term').value;
+  const key=secretariatGradeKey(group.group_id,term);
+  const stored=localData.settings[key]??{};
+  const students=secretariatRoster(group.group_id,[key]);
+  try {
+    const rows=readSecretariatGradePaste(input.value,students).map(({id,raw})=>{
+      const student=students.find(row=>row.student_id===id);
+      return {id,raw,student,previous:Object.hasOwn(stored,id)?stored[id]:null,
+        draft:secretariatDrafts.get(key)?.get(id)?.raw};
+    });
+    const body=document.getElementById('secretariat-paste-preview-rows');
+    for (const row of rows) {
+      const tr=body.insertRow();
+      for (const value of [row.student.student_number,row.student.full_name,row.previous??'—',row.draft??'—',row.raw]) {
+        const cell=tr.insertCell();
+        cell.className='border-b p-2';
+        cell.textContent=value;
+      }
+    }
+    secretariatPastePreview={groupId:group.group_id,key,term,text:input.value,rows};
+    document.getElementById('secretariat-paste-preview').hidden=false;
+    status.textContent=rows.length+' filas para revisar en '+term+'.';
+  } catch (error) {
+    status.textContent=error.message;
+  }
+}
+
+function applySecretariatGradePaste() {
+  const review=secretariatPastePreview;
+  const group=secretariatAnnualGroup();
+  if (!review||!group||secretariatSaving) return;
+  const status=document.getElementById('secretariat-paste-status');
+  const input=document.getElementById('secretariat-paste-text');
+  const term=document.getElementById('secretariat-paste-term').value;
+  const stored=localData.settings[review.key]??{};
+  try {
+    if (group.group_id!==review.groupId||term!==review.term||input.value!==review.text) throw Error();
+    const students=secretariatRoster(group.group_id,[review.key]);
+    const fresh=readSecretariatGradePaste(input.value,students);
+    if (fresh.length!==review.rows.length||review.rows.some((row,index)=>fresh[index].id!==row.id||
+      (Object.hasOwn(stored,row.id)?stored[row.id]:null)!==row.previous||
+      secretariatDrafts.get(review.key)?.get(row.id)?.raw!==row.draft)) throw Error();
+  } catch {
+    clearSecretariatPastePreview();
+    status.textContent='Cambió el grupo o alguna nota. Vuelve a preparar la vista previa.';
+    return;
+  }
+  for (const row of review.rows) secretariatRecordDraft(review.key,row.id,row.raw,row.previous);
+  document.getElementById('secretariat-annual-filter').value='all';
+  document.getElementById('secretariat-annual-search').value='';
+  clearSecretariatPastePreview();
+  renderSecretariatAnnual();
+  status.textContent='Notas cargadas en la tabla de '+term+'. Pulsa Guardar calificaciones reportadas para registrarlas.';
+}
+
 function renderSecretariatAnnual() {
   const group=secretariatAnnualGroup();
   const scope=document.getElementById('secretariat-annual-scope');
   const progress=document.getElementById('secretariat-annual-progress');
   const filter=document.getElementById('secretariat-annual-filter');
+  const search=document.getElementById('secretariat-annual-search');
   const compare=document.getElementById('secretariat-annual-compare');
   const groupId=group?.group_id??'';
   if (filter.dataset.groupId!==groupId) {
     filter.value='all';
+    search.value='';
+    document.getElementById('secretariat-paste-text').value='';
+    clearSecretariatPastePreview();
     filter.dataset.groupId=groupId;
   }
   progress.textContent='';
@@ -24671,6 +24826,7 @@ function renderSecretariatAnnual() {
   const print=document.getElementById('secretariat-annual-print');
   body.replaceChildren();
   filter.disabled=!group;
+  search.disabled=!group;
   const filterDifferences=filter.value.startsWith('diff-');
   if (filterDifferences) compare.checked=true;
   compare.disabled=!group||filterDifferences;
@@ -24691,6 +24847,9 @@ function renderSecretariatAnnual() {
     csv.disabled=secretariatSaving||!group;
     print.disabled=csv.disabled;
     differences.disabled=csv.disabled;
+    document.getElementById('secretariat-paste-prepare').disabled=csv.disabled;
+    document.getElementById('secretariat-paste-template').disabled=csv.disabled;
+    document.getElementById('secretariat-paste-apply').disabled=csv.disabled;
     status.textContent=secretariatSaving?'Guardando notas…':pending?'Hay notas pendientes de guardar.':'Sin cambios pendientes.';
   }
   updateActions();
@@ -24741,6 +24900,8 @@ function renderSecretariatAnnual() {
       }
       return previous;
     });
+    row.dataset.studentName=g131Normalize(student.full_name??'');
+    row.dataset.listNumber=String(student.student_number??'');
     row.dataset.differentTerms=differentTerms.join(' ');
     row.dataset.pendingTerms=columns.filter((column,index)=>!secretariatIsRecordedGrade(grades[index])).map(column=>column.term).join(' ');
     insert(secretariatAnnualAverage(grades)).classList.add('font-bold');
@@ -24800,6 +24961,13 @@ document.getElementById('secretariat-annual-csv').onclick=exportSecretariatAnnua
 document.getElementById('secretariat-differences-csv').onclick=exportSecretariatDifferencesCSV;
 document.getElementById('secretariat-annual-print').onclick=printSecretariatAnnual;
 document.getElementById('secretariat-annual-filter').onchange=renderSecretariatAnnual;
+document.getElementById('secretariat-annual-search').oninput=filterSecretariatAnnualRows;
+document.getElementById('secretariat-paste-prepare').onclick=prepareSecretariatGradePaste;
+document.getElementById('secretariat-paste-template').onclick=downloadSecretariatPasteTemplate;
+document.getElementById('secretariat-paste-apply').onclick=applySecretariatGradePaste;
+document.getElementById('secretariat-paste-cancel').onclick=clearSecretariatPastePreview;
+document.getElementById('secretariat-paste-term').onchange=clearSecretariatPastePreview;
+document.getElementById('secretariat-paste-text').oninput=clearSecretariatPastePreview;
 document.getElementById('secretariat-annual-compare').onchange=renderSecretariatAnnual;
 document.getElementById('secretariat-annual-save').onclick=()=>saveSecretariatAnnual(['T1','T2','T3']);
 
