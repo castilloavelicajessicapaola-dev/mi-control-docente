@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G408 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G409 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -7126,12 +7126,13 @@ function populateGroupDropdowns() {
       const options = getActiveCycleGroups().map(group => {
         const school = localData.schools.find(item => item.school_id === group.school_id);
         const label = formatGradeDisplay(group.grade, group.group_name);
-        return [group.group_id, `${label} - ${group.subject} (${school?.school_name ?? ''})`];
+        return {id: group.group_id, label: `${label} - ${group.subject} (${school?.school_name ?? ''})`, attendanceLabel: formatGroupLabelWithShift(group, school, true)};
       });
 
-      const rows = options.length ? options : [['', 'Sin grupos']];
-      for (const select of [attSelect, gradeSelect, planSelect]) {
-        if (select) renderSelectOptions(select, rows);
+      const rows = options.map(({id, label}) => [id, label]);
+      if (attSelect) renderSelectOptions(attSelect, options.map(({id, attendanceLabel}) => [id, attendanceLabel]), 'Sin grupos');
+      for (const select of [gradeSelect, planSelect]) {
+        if (select) renderSelectOptions(select, rows, 'Sin grupos');
       }
 
       if (activeGroupId) {
@@ -7167,9 +7168,9 @@ function populateGroupDropdowns() {
       const group = localData.groups.find(g => g.group_id === activeGroupId);
       const school = group ? localData.schools.find(s => s.school_id === group.school_id) : null;
 
-      document.getElementById('att-group-title').innerText = group 
-        ? `${formatGradeDisplay(group.grade, group.group_name)} - ${group.subject} (${school ? school.school_name : ''})` 
-        : 'Sin Grupo Seleccionado';
+      document.getElementById('att-group-title').innerText = group
+        ? formatGroupLabelWithShift(group, school, true)
+        : 'Sin grupo seleccionado';
 
       // Load active and temporary leave students (exclude INACTIVE from list)
       let students = localData.students.filter(s => s.group_id === activeGroupId && s.status !== 'INACTIVE');
@@ -7344,7 +7345,10 @@ function populateGroupDropdowns() {
       if(!sel) return;
       const current=sel.value||activeGroupId||'';
       const groups=getActiveCycleGroups();
-      renderSelectOptions(sel, groups.map(g => [g.group_id, formatGradeDisplay(g.grade, g.group_name) + ' · ' + (g.subject || '')]), 'Sin grupos activos');
+      renderSelectOptions(sel, groups.map(group => {
+        const school = localData.schools.find(item => item.school_id === group.school_id);
+        return [group.group_id, formatGroupLabelWithShift(group, school, true)];
+      }), 'Sin grupos activos');
       if(groups.some(g=>g.group_id===current)) sel.value=current;
       else if(groups.length) sel.value=groups[0].group_id;
 
@@ -13294,13 +13298,14 @@ function renderSchedule() {
     function groupShiftBadge(shift) {
       const text=String(shift||'').trim();
       const normalized=text.toLowerCase().replace(/^turno\s+/,'');
-      if (['matutino','m','tm','t.m.'].includes(normalized)) return ['☀','Matutino','morning'];
-      if (['vespertino','v','tv','t.v.'].includes(normalized)) return ['☾','Vespertino','evening'];
+      if (['matutino','m','tm','t.m.','t/m'].includes(normalized)) return ['☀','Matutino','morning'];
+      if (['vespertino','v','tv','t.v.','t/v'].includes(normalized)) return ['☾','Vespertino','evening'];
       return ['',text||'Turno sin definir','other'];
     }
 
-    function formatGroupLabelWithShift(group, school) {
-      const [, shift] = groupShiftBadge(group.shift);
+    function formatGroupLabelWithShift(group, school, compact = false) {
+      const [, fullShift, tone] = groupShiftBadge(group.shift);
+      const shift = compact ? ({morning: 'T/M', evening: 'T/V'}[tone] ?? fullShift) : fullShift;
       return [shift, formatGradeDisplay(group.grade, group.group_name), group.subject, school?.school_name].filter(Boolean).join(' · ');
     }
 
@@ -21743,7 +21748,7 @@ const g230Drafts=new Map();let g230Current=null;
 function g230Key(groupId,date){return JSON.stringify([groupId,date]);}
 function g230Remember(){if(!g230Current)return;const {groupId,date}=g230Current,changes={};for(const [id,status] of Object.entries(tempAttendanceState)){const saved=localData.attendance.find(a=>a.group_id===groupId&&a.student_id===id&&a.attendance_date===date);if(status!==null&&status!==undefined&&status!==(saved?.attendance_status??null))changes[id]=status;}const key=g230Key(groupId,date);if(Object.keys(changes).length)g230Drafts.set(key,changes);else g230Drafts.delete(key);}
 function g230Notice(){const count=g230Current?Object.keys(g230Drafts.get(g230Key(g230Current.groupId,g230Current.date))||{}).length:0;document.getElementById('g230-capture-status').textContent=count?count+' marcas sin guardar en este grupo y fecha. La búsqueda no las elimina. Se conservan al cambiar de grupo o fecha durante esta sesión; guarda antes de cerrar.':'Sin marcas pendientes detectadas en este grupo y fecha.';}
-loadAttendanceList=async function(){if(g229Busy)return;g230Remember();const groupId=document.getElementById('attendance-group-select')?.value||activeGroupId,date=document.getElementById('attendance-date')?.value??getLocalDateISO();activeGroupId=groupId;g230Current={groupId,date};const group=localData.groups.find(g=>g.group_id===groupId),school=localData.schools.find(s=>s.school_id===group?.school_id);document.getElementById('att-group-title').innerText=group?[formatGradeDisplay(group.grade,group.group_name),group.subject,school?.school_name].filter(Boolean).join(' · '):'Sin grupo seleccionado';const roster=localData.students.filter(s=>s.group_id===groupId&&s.status!=='INACTIVE').sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||''),'es-MX')),saved=localData.attendance.filter(a=>a.group_id===groupId&&a.attendance_date===date),pending=g230Drafts.get(g230Key(groupId,date))||{};tempAttendanceState={};for(const student of roster)tempAttendanceState[student.student_id]=Object.hasOwn(pending,student.student_id)?pending[student.student_id]:saved.find(a=>a.student_id===student.student_id)?.attendance_status??null;const query=attendanceFilterQuery.trim().toLocaleLowerCase('es');renderStudentAttendanceRows(roster.filter(s=>!query||String(s.full_name||'').toLocaleLowerCase('es').includes(query)));updateAttendanceStats();g230Remember();g230Notice();};
+loadAttendanceList=async function(){if(g229Busy)return;g230Remember();const groupId=document.getElementById('attendance-group-select')?.value||activeGroupId,date=document.getElementById('attendance-date')?.value??getLocalDateISO();activeGroupId=groupId;g230Current={groupId,date};const group=localData.groups.find(g=>g.group_id===groupId),school=localData.schools.find(s=>s.school_id===group?.school_id);document.getElementById('att-group-title').innerText=group?formatGroupLabelWithShift(group,school,true):'Sin grupo seleccionado';const roster=localData.students.filter(s=>s.group_id===groupId&&s.status!=='INACTIVE').sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||''),'es-MX')),saved=localData.attendance.filter(a=>a.group_id===groupId&&a.attendance_date===date),pending=g230Drafts.get(g230Key(groupId,date))||{};tempAttendanceState={};for(const student of roster)tempAttendanceState[student.student_id]=Object.hasOwn(pending,student.student_id)?pending[student.student_id]:saved.find(a=>a.student_id===student.student_id)?.attendance_status??null;const query=attendanceFilterQuery.trim().toLocaleLowerCase('es');renderStudentAttendanceRows(roster.filter(s=>!query||String(s.full_name||'').toLocaleLowerCase('es').includes(query)));updateAttendanceStats();g230Remember();g230Notice();};
 const g230OriginalSet=setTempStatus;setTempStatus=function(...args){if(g229Busy)return;const result=g230OriginalSet(...args);g230Remember();g230Notice();return result;};const g230OriginalAll=markAllPresent;markAllPresent=function(...args){if(g229Busy)return;const result=g230OriginalAll(...args);g230Remember();g230Notice();return result;};const g230OriginalSave=saveAttendance;saveAttendance=async function(...args){const result=await g230OriginalSave(...args);g230Remember();g230Notice();return result;};
 const g230Status=document.createElement('p');g230Status.id='g230-capture-status';g230Status.setAttribute('role','status');g230Status.setAttribute('aria-live','polite');document.getElementById('attendance-save-status').after(g230Status);
 g131Topics.push({id:'attendance-filter-drafts',title:'Buscar sin perder las marcas de asistencia',intro:'La búsqueda conserva las marcas y los totales del grupo completo, aunque solo muestre algunos alumnos.',steps:['Marca la asistencia y busca un nombre si lo necesitas. Las marcas ocultas siguen incluidas al guardar.','Si cambias de grupo o fecha, la selección pendiente se conserva separada durante esta sesión.','Vuelve al grupo y fecha correspondientes para guardar y verificar cada lista antes de cerrar.'],note:'Estas selecciones son temporales y no sobreviven al cierre de la aplicación. El guardado debe confirmarse para cada grupo y fecha.',tags:'asistencia búsqueda filtro marcas pendientes grupo fecha',related:['attendance-batch-check','attendance']});
