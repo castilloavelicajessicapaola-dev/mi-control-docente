@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G415 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G416 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -1393,6 +1393,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
   <button type="button" id="classroom-sync-load-activities" class="mt-2 rounded-lg border border-[#145b4b] px-3 py-2 text-sm font-bold text-[#145b4b]">Leer solo actividades</button>
   <p id="classroom-sync-reading-note" class="my-2 text-sm text-[#526267]" hidden></p>
   <div id="classroom-sync-controls" hidden class="my-2">
+    <p class="mb-2 text-sm">Marca las actividades que quieres incluir y elige la acción para cada una.</p>
     <div id="classroom-sync-tasks" class="max-h-64 overflow-auto"></div>
     <label class="my-2 block text-sm"><input id="classroom-sync-overwrite" type="checkbox"> Actualizar también las notas que ya existen en el cuaderno</label>
     <button type="button" id="classroom-sync-preview" class="rounded-lg border px-3 py-2 text-sm font-bold">Revisar sincronización</button>
@@ -23128,16 +23129,21 @@ function classroomSyncPlan(scope,reading,choices,replaceGrades,now) {
     const summary={title:task.title,kind:'',grades:0,skipped:0};
     summaries.push(summary);
     let activity;
-    if (link||choice!=='NEW') {
+    if (link||!(choice==='NEW'||choice==='NEW_REPEAT')) {
       activity=scope.activities.find(row=>row.activity_id===(link?.activity||choice));
-      if (!activity||activity.status==='ARCHIVED'||activity.trimester!==target.period||(!link&&used.has(activity.activity_id))) {
+      if (!activity||activity.status==='ARCHIVED'||(activity.trimester||'T1')!==target.period||(!link&&used.has(activity.activity_id))) {
         summary.kind='Actividad no disponible o vinculada a otra tarea';
         continue;
       }
       summary.kind=link?'Ya vinculada':'Vincular existente';
     } else {
-      const matching=scope.activities.some(row=>row.trimester===target.period&&
-        normalizeActivityToken(row.activity_name)===normalizeActivityToken(task.title));
+      const title=normalizeActivityToken(task.title);
+      const matching=scope.activities.some(row=>(row.trimester||'T1')===target.period&&normalizeActivityToken(row.activity_name)===title);
+      const otherTerm=scope.activities.some(row=>(row.trimester||'T1')!==target.period&&normalizeActivityToken(row.activity_name)===title);
+      if (otherTerm && choice!=='NEW_REPEAT') {
+        summary.kind='Título de otro trimestre. Confirma si es una actividad distinta.';
+        continue;
+      }
       if (matching) {
         summary.kind='Hay un título igual; elige la actividad existente';
         continue;
@@ -23177,6 +23183,7 @@ function classroomSyncStatus(text){classroomSyncEl('status').textContent=text;}
 
 function classroomSyncReset(){
   classroomSyncReading=null;classroomSyncPreview=null;
+  classroomSyncStatus('');
   const note = classroomSyncEl('reading-note');
   note.hidden = true;
   note.textContent = '';
@@ -23189,6 +23196,90 @@ function classroomSyncPublishedWork(work) {
       .sort((a,b)=>String(classroomSyncDueDate(a)||'9999').localeCompare(String(classroomSyncDueDate(b)||'9999')) ||
         String(a.creationTime||'9999').localeCompare(String(b.creationTime||'9999')) ||
         a.title.localeCompare(b.title,'es',{numeric:true}) || a.id.localeCompare(b.id));
+}
+
+function classroomSyncCandidates(scope, target, work, includesGrades) {
+  const linkedIds = new Set(scope.links.map(link=>link.activity));
+  const available = scope.activities.filter(row=>row.status!=='ARCHIVED' &&
+    (row.trimester||'T1')===target.period && !linkedIds.has(row.activity_id));
+  return work.map(task=>{
+    const link = scope.links.find(row=>row.course===target.courseId&&row.task===task.id);
+    if (link) {
+      const activity = scope.activities.find(row=>row.activity_id===link.activity);
+      const here = activity && activity.status!=='ARCHIVED' && (activity.trimester||'T1')===target.period;
+      return {task,kind:here && includesGrades?'linked':'excluded'};
+    }
+    const title = normalizeActivityToken(task.title);
+    const matches = scope.activities.filter(row=>normalizeActivityToken(row.activity_name)===title);
+    const sameTerm = matches.filter(row=>(row.trimester||'T1')===target.period);
+    const otherTerms = [...new Set(matches.filter(row=>(row.trimester||'T1')!==target.period).map(row=>row.trimester||'T1'))].sort();
+    const candidates = sameTerm.length ? available.filter(row=>sameTerm.includes(row)) : available;
+    const options = candidates.map(row=>[row.activity_id,'Vincular a '+[row.activity_code,row.activity_name].filter(Boolean).join(' · ')]);
+    if (sameTerm.length) {
+      return options.length ? {task,kind:'new',options,preferred:options.length===1?options[0][0]:''} : {task,kind:'excluded'};
+    }
+    const preferred = otherTerms.length?'':'NEW';
+    options.unshift(otherTerms.length ? ['NEW_REPEAT','Crear como actividad distinta'] : ['NEW','Crear actividad']);
+    return {task,kind:otherTerms.length?'similar':'new',options,preferred,otherTerms};
+  });
+}
+
+function classroomSyncRenderChecklist(candidates) {
+  const host = classroomSyncEl('tasks');
+  const groups = {};
+  const headings = {new:'Actividades disponibles',linked:'Ya vinculadas en este trimestre · consultar o actualizar notas',
+    similar:'Títulos que coinciden con otros trimestres · revisar antes de incluir'};
+  for (const [kind,heading] of Object.entries(headings)) {
+    const rows = candidates.filter(row=>row.kind===kind);
+    if (!rows.length) continue;
+    const section = document.createElement(kind==='new'?'section':'details');
+    section.className='mb-2 rounded-lg border p-2';
+    const title = document.createElement(kind==='new'?'h4':'summary');
+    title.className='font-bold text-sm';
+    title.textContent=heading+' ('+rows.length+')';
+    section.append(title);
+    groups[kind]=section;
+    host.append(section);
+  }
+  let index=0;
+  for (const item of candidates) {
+    const section=groups[item.kind];
+    if (!section) continue;
+    const {task}=item;
+    const row=document.createElement('div');
+    row.className='grid items-center gap-2 border-t py-2 sm:grid-cols-2';
+    const label=document.createElement('label');
+    label.className='flex items-start gap-2 text-sm';
+    const check=document.createElement('input');
+    check.type='checkbox';
+    check.dataset.syncInclude=task.id;
+    const due=classroomSyncDueDate(task);
+    const created=/^\d{4}-\d{2}-\d{2}/.exec(task.creationTime||'')?.[0];
+    const date=due?' · Entrega '+due:created?' · Creada '+created:'';
+    const info=item.otherTerms?.length?' · Título existente en '+item.otherTerms.join(', '):'';
+    label.append(check,document.createTextNode(task.title+date+info));
+    row.append(label);
+    if (item.kind!=='linked') {
+      const select=document.createElement('select');
+      select.id='classroom-sync-task-'+index++;
+      select.dataset.task=task.id;
+      check.dataset.action=select.id;
+      select.setAttribute('aria-label','Acción para '+task.title);
+      select.className='rounded border p-1 text-sm';
+      renderSelectOptions(select,[['','Elige una acción'],...item.options]);
+      select.value=item.preferred;
+      select.disabled=true;
+      check.onchange=()=>{select.disabled=!check.checked;};
+      row.append(select);
+    }
+    section.append(row);
+  }
+}
+
+function classroomSyncInvalidatePreview() {
+  classroomSyncPreview = null;
+  classroomSyncEl('apply').hidden = true;
+  classroomSyncEl('review').replaceChildren();
 }
 
 async function classroomSyncLoad(activitiesOnly = false) {
@@ -23228,27 +23319,10 @@ async function classroomSyncLoad(activitiesOnly = false) {
     }
     classroomSyncReading={target,token,work:published,roster,submissions:byTask,
       newIds:new Map(published.map(row=>[row.id,generateId('act')]))};
-    const tasks=classroomSyncEl('tasks');
-    for (const task of published) {
-      const row=document.createElement('div');
-      row.className='grid sm:grid-cols-2 items-center gap-2 py-1';
-      const label=document.createElement('label');
-      const select=document.createElement('select');
-      select.id='classroom-sync-task-'+tasks.children.length;
-      select.className='block w-full rounded border p-1 text-sm';
-      select.dataset.task=task.id;
-      label.htmlFor=select.id;
-      label.textContent=task.title+' · '+(task.maxPoints>0?task.maxPoints+' puntos':'sin puntuación');
-      const link=scope.links.find(row=>row.course===target.courseId&&row.task===task.id);
-      const used=new Set(scope.links.map(row=>row.activity));
-      const available=scope.activities.filter(row=>row.status!=='ARCHIVED'&&row.trimester===target.period&&!used.has(row.activity_id));
-      renderSelectOptions(select,[['','Omitir'], ...(link?[['LINKED','Actualizar vínculo existente']]:
-        [['NEW','Crear actividad'], ...available.map(row=>[row.activity_id,'Vincular a '+row.activity_code+' · '+row.activity_name])])]);
-      const matching=scope.activities.some(row=>row.trimester===target.period&&normalizeActivityToken(row.activity_name)===normalizeActivityToken(task.title));
-      select.value=link?'LINKED':matching?'':'NEW';
-      row.append(label,select);tasks.append(row);
-    }
-    classroomSyncEl('controls').hidden=false;
+    const candidates=classroomSyncCandidates(scope,target,published,includesGrades);
+    const selectable=candidates.filter(row=>row.kind!=='excluded').length;
+    classroomSyncRenderChecklist(candidates);
+    classroomSyncEl('controls').hidden=!selectable;
     const overwrite = classroomSyncEl('overwrite');
     overwrite.checked = false;
     overwrite.closest('label').hidden = !includesGrades;
@@ -23260,14 +23334,19 @@ async function classroomSyncLoad(activitiesOnly = false) {
     note.hidden = false;
     const mode = gradeError ? ' Solo se importarán actividades. No se pudieron leer las notas o la lista de alumnos. '+gradeError.message
       : activitiesOnly ? ' Solo se importarán actividades.' : '';
-    note.textContent = 'Origen: '+origin+'. Destino: '+destination+'. '+published.length+' actividades publicadas.'+mode;
-    classroomSyncStatus('Revisa qué actividades incluir.');
+    note.textContent = 'Origen: '+origin+'. Destino: '+destination+'. '+published.length+' actividades publicadas. '+(published.length-selectable)+' fuera de la selección por su estado o vínculo.'+mode;
+    classroomSyncStatus(selectable?'Marca las actividades que quieres incluir en '+target.period+'.':'No hay actividades disponibles para esta operación en '+target.period+'.');
   }catch(error){classroomSyncStatus(error.message||'No se pudo leer Classroom.');}
   finally{classroomSyncBusy=false;}
 }
 
 function classroomSyncChoices(){
-  return new Map([...classroomSyncEl('tasks').querySelectorAll('select')].map(row=>[row.dataset.task,row.value]));
+  return new Map([...classroomSyncEl('tasks').querySelectorAll('[data-sync-include]:checked')].map(check=>{
+    const select=check.dataset.action ? document.getElementById(check.dataset.action) : null;
+    const choice=select ? select.value : 'LINKED';
+    if (!choice) throw Error('Elige una acción para cada actividad marcada.');
+    return [check.dataset.syncInclude,choice];
+  }));
 }
 
 function classroomSyncValidateReading(){
@@ -23288,6 +23367,8 @@ async function classroomSyncReview() {
   try {
     const reading=classroomSyncValidateReading(),choices=classroomSyncChoices(),overwrite=classroomSyncEl('overwrite').checked;
     const scope=await classroomSyncTransaction(false,reading.target,scope=>scope);
+    if (classroomSyncValidateReading()!==reading || g124Stable([...choices])!==g124Stable([...classroomSyncChoices()]) ||
+        overwrite!==classroomSyncEl('overwrite').checked) throw Error('La selección cambió. Revisa de nuevo la sincronización.');
     const plan=classroomSyncPlan(scope,reading,choices,overwrite,new Date().toISOString());
     if(!plan.summaries.length)throw Error('Selecciona al menos una actividad.');
     const list=document.createElement('ul');list.className='list-disc list-inside text-sm';
@@ -23315,7 +23396,7 @@ async function classroomSyncApply() {
       preview.overwrite!==classroomSyncEl('overwrite').checked)throw Error('La selección cambió. Genera una nueva vista previa.');
     const target=reading.target;
     const saved=await classroomSyncTransaction(true,target,(scope,tx)=>{
-      if(classroomSyncValidateReading()!==reading)throw Error('Cambió la selección. Genera otra vista previa.');
+      if(classroomSyncValidateReading()!==reading || classroomSyncPreview!==preview) throw Error('Cambió la selección. Genera otra vista previa.');
       if(g124Stable(scope)!==preview.signature)throw Error('Los datos del cuaderno cambiaron. Genera una nueva vista previa.');
       const now=new Date().toISOString();
       const plan=classroomSyncPlan(scope,reading,preview.choices,preview.overwrite,now);
@@ -23335,6 +23416,7 @@ async function classroomSyncApply() {
       throw Error('No fue posible verificar todos los registros guardados.');
     }
     renderGradebook(true);
+    classroomSyncReset();
     classroomSyncStatus('Guardado verificado: '+saved.activities.length+' actividades creadas, '+saved.links+
       ' vínculos nuevos y '+verification.verified+' notas actualizadas.');
   }catch(error){
@@ -23346,6 +23428,11 @@ async function classroomSyncApply() {
 
 classroomSyncEl('load').onclick = () => classroomSyncLoad();
 classroomSyncEl('load-activities').onclick = () => classroomSyncLoad(true);
+classroomSyncEl('tasks').addEventListener('change',classroomSyncInvalidatePreview);
+classroomSyncEl('overwrite').addEventListener('change',classroomSyncInvalidatePreview);
+for (const id of ['gradebook-group-select','gradebook-trimester-select']) {
+  document.getElementById(id).addEventListener('change',classroomSyncReset);
+}
 classroomSyncEl('preview').onclick=classroomSyncReview;
 classroomSyncEl('apply').onclick=classroomSyncApply;
 classroomGradeEl('grade-course').addEventListener('change',classroomSyncReset);
