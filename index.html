@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G414 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G415 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -23894,11 +23894,13 @@ const prefectureMethod = 'Se incluye una racha de 3 o más fechas con falta (F) 
 function prefectureTableHTML(report, rows) {
   const cell = value=>escapeHTML(String(value??''));
   const summary = report.groupLabel+' · Ciclo '+report.cycle+' · Desempeño '+report.term;
-  const range = 'Asistencia: '+(report.start||'Sin límite inicial')+' a '+(report.end||'Sin límite final');
+  const table = (columns,data)=>'<div class="overflow-x-auto"><table><thead><tr>'+
+    columns.map(label=>'<th scope="col">'+cell(label)+'</th>').join('')+'</tr></thead><tbody>'+
+    data.map(row=>'<tr>'+row.map(value=>'<td>'+cell(value)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+  const range = report.periodLabel+' · '+(report.start||'Sin límite inicial')+' a '+(report.end||'Sin límite final');
   return '<p><strong>'+cell(summary)+'</strong><br>'+cell(range)+' · '+report.rows.length+' alumno(s)</p>'+
-    (rows.length ? '<div class="overflow-x-auto"><table><thead><tr>'+prefectureColumns.map(label=>'<th scope="col">'+cell(label)+'</th>').join('')+
-      '</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(value=>'<td>'+cell(value)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
-      : '<p>No hay alumnos que cumplan el criterio en el rango consultado.</p>');
+    (rows.length ? '<h3>Resumen por alumno</h3>'+table(prefectureStudentColumns,prefectureStudentRows(report))+
+      '<h3>Detalle de las faltas</h3>'+table(prefectureColumns,rows) : '<p>No hay alumnos que cumplan el criterio en el rango consultado.</p>');
 }
 
 function prefectureWorkbook(report, detailRows, xlsx) {
@@ -23918,7 +23920,7 @@ function prefectureWorkbook(report, detailRows, xlsx) {
     {name:'Detalle por fecha',rows:[prefectureColumns,...details],widths:[8,36,9,15,15,28,20,28,16,24,25],filter:true},
     {name:'Datos del reporte',rows:[
       ['Reporte para Prefectura'],['Grupo',report.groupLabel],['Ciclo escolar',report.cycle],
-      ['Trimestre del desempeño',report.term],['Asistencia desde',report.start||'Sin límite inicial'],
+      ['Trimestre del desempeño',report.term],['Periodo de asistencia',report.periodLabel],['Asistencia desde',report.start||'Sin límite inicial'],
       ['Asistencia hasta',report.end||'Sin límite final'],['Alumnos incluidos',report.rows.length],
       ['Rachas incluidas',summary.length],['Criterio',prefectureMethod]
     ],widths:[29,90]}
@@ -23946,25 +23948,100 @@ function prefectureDownloadExcel(report, detailRows) {
   }
 }
 
+const prefecturePeriods = {ALL:'Todos los trimestres',T1:'Trimestre 1',T2:'Trimestre 2',T3:'Trimestre 3',CUSTOM:'Fechas personalizadas'};
+
+function prefectureSelectedGroup() {
+  const id = document.getElementById('attendance-group-select').value;
+  return getActiveCycleGroups().find(group=>group.group_id===id);
+}
+
+function prefectureDateFields() {
+  return [document.getElementById('prefecture-start'),document.getElementById('prefecture-end')];
+}
+
+function prefectureDateKey(group, period) {
+  return 'prefecture_period_dates:'+JSON.stringify([group.school_id,getGroupSchoolYear(group),period]);
+}
+
+function prefectureSyncPeriod() {
+  const period = document.getElementById('prefecture-period').value;
+  const group = prefectureSelectedGroup();
+  const isTerm = /^T[123]$/.test(period);
+  const [start,end] = prefectureDateFields();
+  document.getElementById('prefecture-date-fields').hidden = period==='ALL';
+  document.getElementById('prefecture-save-period').hidden = !isTerm;
+  document.getElementById('prefecture-save-status').textContent = '';
+  const key = isTerm && group ? prefectureDateKey(group,period) : '';
+  if (start.dataset.periodKey !== key) {
+    const saved = key && localData.settings[key];
+    if (isTerm || start.dataset.periodKey) {
+      start.value = saved?.start || '';
+      end.value = saved?.end || '';
+    }
+    start.dataset.periodKey = key;
+  }
+}
+
+function prefectureDateError(period,start,end) {
+  if (/^T[123]$/.test(period) && (!start || !end)) return 'Indica la fecha inicial y final de '+prefecturePeriods[period]+'.';
+  if (period==='CUSTOM' && !start && !end) return 'Selecciona al menos una fecha para la consulta.';
+  if ((start && !g125DateValid(start)) || (end && !g125DateValid(end)) || (start && end && start>end)) {
+    return 'Revisa las fechas. La fecha inicial debe ser anterior o igual a la final.';
+  }
+  return '';
+}
+
+async function prefectureSavePeriod() {
+  const group = prefectureSelectedGroup();
+  const period = document.getElementById('prefecture-period').value;
+  if (!group || !/^T[123]$/.test(period)) return;
+  const [start,end] = prefectureDateFields().map(field=>field.value);
+  const error = prefectureDateError(period,start,end);
+  const status = document.getElementById('prefecture-save-status');
+  if (error) { status.textContent=error; return; }
+  const button = document.getElementById('prefecture-save-period');
+  const key = prefectureDateKey(group,period);
+  const value = {start,end};
+  button.disabled = true;
+  try {
+    await dbPut('settings',{key,value});
+    localData.settings[key] = value;
+    if (prefectureDateFields()[0].dataset.periodKey===key) status.textContent='Fechas guardadas para este trimestre y escuela.';
+  } catch (error) {
+    if (prefectureDateFields()[0].dataset.periodKey===key) status.textContent='No se pudieron guardar las fechas. Puedes usarlas en esta consulta.';
+  } finally {
+    button.disabled = false;
+  }
+}
+
+const prefectureStudentColumns = ['N.º','Alumno','Rachas detectadas','Mayor racha (fechas con falta)','Mayor racha (módulos estimados)','Promedio / 10','Desempeño'];
+function prefectureStudentRows(report) {
+  return report.rows.map(({student,streaks,grade,performance})=>{
+    const known = Math.max(...streaks.map(streak=>streak.modules));
+    const unknown = streaks.some(streak=>streak.unknown);
+    return [student.student_number??'',student.full_name||'',streaks.length,Math.max(...streaks.map(item=>item.streak.length)),
+      unknown ? (known ? 'Al menos '+known+' · por verificar' : 'Por verificar') : known,grade,performance];
+  });
+}
+
 function prefectureRun(action) {
   const host = document.getElementById('prefecture-preview');
-  const term = document.getElementById('prefecture-term').value || getPendingAcademicTrimester();
-  const groupId = document.getElementById('attendance-group-select').value;
-  const group = getActiveCycleGroups().find(g=>g.group_id===groupId);
-  const start = document.getElementById('advanced-attendance-start').value;
-  const end = document.getElementById('advanced-attendance-end').value;
-  if (!group || (start && !g125DateValid(start)) || (end && !g125DateValid(end)) || (start && end && start > end)) {
-    host.textContent='Selecciona un grupo y revisa el rango de fechas.';
-    return;
-  }
+  const group = prefectureSelectedGroup();
+  if (!group) { host.textContent='Selecciona un grupo en Registro de Asistencia.'; return; }
+  const period = document.getElementById('prefecture-period').value;
+  const term = document.getElementById('prefecture-term').value || (/^T[123]$/.test(period) ? period : getPendingAcademicTrimester());
+  const [start,end] = prefectureDateFields().map(field=>period==='ALL' ? '' : field.value);
+  const error = prefectureDateError(period,start,end);
+  if (error) { host.textContent=error; return; }
   const report = prefectureAttendance(group,start,end,term);
+  report.periodLabel = prefecturePeriods[period];
   const rows = prefectureTableRows(report);
   const body = prefectureTableHTML(report,rows);
   host.innerHTML = body;
   if (action === 'xlsx') prefectureDownloadExcel(report,rows);
   if (action === 'csv') {
     downloadCSV('Reporte_Prefectura_'+getLocalDateISO()+'.csv',[
-      ['Reporte para Prefectura'],['Grupo',report.groupLabel],['Ciclo',report.cycle],['Trimestre del desempeño',term],
+      ['Reporte para Prefectura'],['Grupo',report.groupLabel],['Ciclo',report.cycle],['Trimestre del desempeño',term],['Periodo de asistencia',report.periodLabel],
       ['Asistencia desde',start||'Sin límite inicial'],['Asistencia hasta',end||'Sin límite final'],
       ['Alumnos incluidos',report.rows.length],['Criterio',prefectureMethod],[],prefectureColumns,...rows
     ].map(row=>row.map(g140CsvCell)));
@@ -23984,9 +24061,15 @@ function prefectureRun(action) {
 const prefecturePanel = document.createElement('details');
 prefecturePanel.className = 'mt-4 rounded-xl border border-[#d9e1da] p-4';
 prefecturePanel.innerHTML = '<summary class="cursor-pointer font-bold text-[#145b4b]">Reporte para Prefectura</summary>'+
-  '<p class="my-2 text-sm">Usa el grupo del Registro de Asistencia y el rango de fechas de Analítica. El desempeño se calcula con las calificaciones guardadas.</p>'+
+  '<p class="my-2 text-sm">Usa el grupo del Registro de Asistencia. Las rachas se cuentan dentro del periodo elegido. Puedes guardar las fechas de cada trimestre por escuela y ciclo.</p>'+
   '<p class="my-2 text-xs">'+prefectureMethod+'</p>'+
-  '<div class="flex flex-wrap items-end gap-2"><label for="prefecture-term" class="text-sm font-bold">Trimestre del desempeño<select id="prefecture-term" class="block rounded-lg border p-2"><option value="">Trimestre activo</option><option value="T1">Trimestre 1</option><option value="T2">Trimestre 2</option><option value="T3">Trimestre 3</option></select></label>'+
+  '<div class="mb-3 flex flex-wrap items-end gap-2"><label class="text-sm font-bold">Periodo de asistencia<select id="prefecture-period" class="block rounded-lg border p-2">'+
+  Object.entries(prefecturePeriods).map(([value,label])=>'<option value="'+value+'">'+label+'</option>').join('')+'</select></label>'+
+  '<div id="prefecture-date-fields" hidden><div class="flex flex-wrap items-end gap-2"><label class="text-sm font-bold">Desde<input type="date" id="prefecture-start" class="block rounded-lg border p-2"></label>'+
+  '<label class="text-sm font-bold">Hasta<input type="date" id="prefecture-end" class="block rounded-lg border p-2"></label>'+
+  '<button type="button" id="prefecture-save-period" class="rounded-lg border px-3 py-2 text-sm font-bold" hidden>Guardar fechas del trimestre</button></div></div></div>'+
+  '<p id="prefecture-save-status" role="status" class="my-2 text-sm"></p>'+
+  '<div class="flex flex-wrap items-end gap-2"><label for="prefecture-term" class="text-sm font-bold">Trimestre del desempeño<select id="prefecture-term" class="block rounded-lg border p-2"><option value="">Según el periodo o el trimestre activo</option><option value="T1">Trimestre 1</option><option value="T2">Trimestre 2</option><option value="T3">Trimestre 3</option></select></label>'+
   '<button type="button" class="rounded-lg border px-3 py-2 text-sm font-bold" data-prefecture="preview">Ver reporte</button>'+
   '<button type="button" class="rounded-lg border px-3 py-2 text-sm font-bold" data-prefecture="xlsx">Descargar Excel</button>'+
   '<button type="button" class="rounded-lg border px-3 py-2 text-sm font-bold" data-prefecture="csv">Descargar CSV</button>'+
@@ -23997,11 +24080,14 @@ for (const button of prefecturePanel.querySelectorAll('[data-prefecture]')) {
   button.onclick = ()=>prefectureRun(button.dataset.prefecture);
 }
 function prefectureRefreshPreview() {
-  if (prefecturePanel.open) prefectureRun('preview');
+  if (!prefecturePanel.open) return;
+  prefectureSyncPeriod();
+  prefectureRun('preview');
 }
 
 prefecturePanel.addEventListener('toggle',prefectureRefreshPreview);
-for (const id of ['advanced-attendance-start','advanced-attendance-end','prefecture-term']) {
+document.getElementById('prefecture-save-period').onclick = prefectureSavePeriod;
+for (const id of ['prefecture-period','prefecture-start','prefecture-end','prefecture-term']) {
   document.getElementById(id).addEventListener('change',prefectureRefreshPreview);
 }
 
