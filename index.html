@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G434 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G436 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -1101,7 +1101,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
             <p id="secretariat-annual-progress" class="text-sm font-semibold" aria-live="polite"></p>
             <details class="rounded-lg border p-3">
               <summary class="cursor-pointer text-sm font-bold">Pegar notas desde Excel</summary>
-              <p class="my-2 text-sm">Abre la plantilla en Excel y llena las calificaciones que quieras cargar. Copia las dos columnas en el mismo orden. Las calificaciones vacías se omiten.</p>
+              <p class="my-2 text-sm">Abre la plantilla en Excel y llena las calificaciones que quieras cargar. Copia las tres columnas de la plantilla en el mismo orden. También puedes pegar solo el número de lista y la calificación. Las calificaciones vacías se omiten.</p>
               <label class="text-sm">Trimestre <select id="secretariat-paste-term" class="rounded-lg border p-1"><option value="T1">T1</option><option value="T2">T2</option><option value="T3">T3</option></select></label>
               <label class="mt-2 block text-sm">Datos de Excel<textarea id="secretariat-paste-text" rows="4" class="mt-1 block w-full rounded-lg border p-2 font-mono text-sm"></textarea></label>
               <button id="secretariat-paste-prepare" type="button" class="mt-2 rounded-lg border px-3 py-2 text-sm font-bold disabled:opacity-50" disabled>Preparar notas</button>
@@ -1214,6 +1214,10 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               <div id="profile-attendance-detail" class="grid grid-cols-3 md:grid-cols-6 gap-2"></div>
               <h4 class="mt-4 font-bold">Asistencia por fecha</h4>
               <div id="profile-attendance-history" class="text-sm"></div>
+              <details id="profile-previous-groups" class="mt-4 rounded-lg border p-3" hidden>
+                <summary class="cursor-pointer font-bold">Historial de grupos anteriores</summary>
+                <div id="profile-previous-groups-list" class="mt-2 text-sm"></div>
+              </details>
             </div>
 
             <div class="bg-white rounded-3xl border border-[#d9e1da] p-5">
@@ -7783,15 +7787,17 @@ function renderStudentManageList() {
       };
     }
 
+    function studentMoveGroupLabel(group) {
+      const school=localData.schools.find(row=>row.school_id===group.school_id);
+      return formatGroupLabelWithShift(group,school)+' · '+getGroupSchoolYear(group);
+    }
+
     function openStudentEdit(studentId) {
       const student = localData.students.find(s=>s.student_id===studentId);
       if (!student) return;
       const groups = localData.groups.filter(g=>(g.status||'ACTIVE')!=='ARCHIVED');
       const select = document.getElementById('edit-student-group');
-      select.innerHTML = groups.map(g=>{
-        const school=localData.schools.find(s=>s.school_id===g.school_id);
-        return `<option value="${escapeHTML(g.group_id)}">${escapeHTML(`${formatGradeDisplay(g.grade,g.group_name)} · ${g.subject||''}${school?' · '+school.school_name:''}`)}</option>`;
-      }).join('');
+      renderSelectOptions(select,groups.map(group=>[group.group_id,studentMoveGroupLabel(group)]));
       document.getElementById('edit-student-id').value=student.student_id;
       document.getElementById('edit-student-full-name').value=student.full_name||'';
       document.getElementById('edit-student-number').value=student.student_number||'';
@@ -7813,7 +7819,7 @@ function renderStudentManageList() {
         box.innerHTML=`El alumno permanece en su grupo actual. Historial asociado: <strong>${total}</strong> registros.`;
       } else {
         const target=localData.groups.find(g=>g.group_id===targetGroupId);
-        box.innerHTML=`Se moverá a <strong>${escapeHTML(target?formatGradeDisplay(target.grade,target.group_name):'otro grupo')}</strong>. Su ID permanecerá igual. Los <strong>${total}</strong> registros históricos existentes conservarán el grupo y la actividad originales; no se reescribirán.`;
+        box.innerHTML=`Se moverá a <strong>${escapeHTML(target?studentMoveGroupLabel(target):'otro grupo')}</strong>. Su ID permanecerá igual. Los <strong>${total}</strong> registros históricos existentes conservarán el grupo y la actividad originales; no se reescribirán.`;
       }
     }
 
@@ -7841,7 +7847,7 @@ function renderStudentManageList() {
 
       if(targetGroupId!==current.group_id) {
         const total=Object.values(getStudentHistoryCounts(studentId)).reduce((a,b)=>a+b,0);
-        if(!confirm(`¿Mover a este alumno al nuevo grupo?\n\nSe conservará su ID. ${total} registros históricos permanecerán ligados a sus grupos/actividades originales.`)) return;
+        if(!confirm(`¿Mover a este alumno a ${studentMoveGroupLabel(targetGroup)}?\n\nSe conservará su ID. ${total} registros históricos permanecerán ligados a sus grupos/actividades originales.`)) return;
       }
 
       const updated={...current, group_id:targetGroupId, school_id:targetGroup.school_id||'', full_name:fullName, first_name:fullName, student_number:number, status, updated_at:new Date().toISOString()};
@@ -13550,6 +13556,56 @@ function renderSchedule() {
       return {student,group,school,attendance,evaluations,annual,cfg,activityRows,followups,evidence};
     }
 
+    function historicalStudentGroups(student) {
+      const history=new Map();
+      function bucket(groupId) {
+        if (!groupId || groupId===student.group_id) return null;
+        if (!history.has(groupId)) history.set(groupId,{groupId,attendance:[],activities:[],reported:[]});
+        return history.get(groupId);
+      }
+      for (const row of localData.attendance) {
+        if (row.student_id===student.student_id) bucket(row.group_id)?.attendance.push({date:row.attendance_date,status:row.attendance_status});
+      }
+      const activities=new Map(localData.activities.map(row=>[row.activity_id,row]));
+      for (const row of localData.activity_results) {
+        if (row.student_id!==student.student_id) continue;
+        const activity=activities.get(row.activity_id);
+        bucket(activity?.group_id||row.group_id)?.activities.push({activity,result:row});
+      }
+      const prefix='secretariat_grades::';
+      for (const [key,value] of Object.entries(localData.settings)) {
+        if (!key.startsWith(prefix)||!value||!Object.hasOwn(value,student.student_id)) continue;
+        const grade=value[student.student_id];
+        if (!secretariatIsRecordedGrade(grade)) continue;
+        let identity;
+        try {identity=JSON.parse(key.slice(prefix.length));} catch {continue;}
+        if (!Array.isArray(identity)||identity.length!==2||!['T1','T2','T3'].includes(identity[1])) continue;
+        bucket(identity[0])?.reported.push({term:identity[1],grade});
+      }
+      return [...history.values()];
+    }
+
+    function renderHistoricalStudentGroups(student) {
+      const panel=document.getElementById('profile-previous-groups');
+      const host=document.getElementById('profile-previous-groups-list');
+      const history=historicalStudentGroups(student);
+      panel.open=false;
+      panel.hidden=history.length===0;
+      const cell=value=>escapeHTML(String(value??'—'));
+      host.innerHTML=history.map(({groupId,attendance,activities,reported})=>{
+        const group=localData.groups.find(row=>row.group_id===groupId);
+        const title=group?studentMoveGroupLabel(group):'Grupo anterior sin ficha · '+groupId;
+        const grades=reported.sort((a,b)=>a.term.localeCompare(b.term)).map(row=>row.term+' '+row.grade);
+        const activityRows=activities.map(({activity,result})=>'<tr><td class="p-2">'+cell(activity?.trimester||'—')+
+          '</td><td class="p-2">'+cell(activity?.activity_code||'—')+'</td><td class="p-2">'+cell(activity?.activity_name||'Actividad sin ficha')+
+          '</td><td class="p-2">'+cell(result.grade===''?'—':result.grade)+'</td><td class="p-2">'+cell(deliveryStatusLabel(result.delivery_status))+'</td></tr>').join('');
+        return '<section class="mb-3 rounded-xl border p-3"><h4 class="font-bold">'+cell(title)+'</h4>'+
+          (grades.length?'<p class="mt-2"><strong>Calificaciones reportadas a Secretaría</strong> · '+cell(grades.join(' · '))+'</p>':'')+
+          (attendance.length?'<h5 class="mt-2 font-semibold">Asistencia</h5>'+studentAttendanceHistoryHTML(studentAttendanceHistory(group,attendance)):'')+
+          (activityRows?'<h5 class="mt-2 font-semibold">Actividades y calificaciones</h5><div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr><th scope="col" class="p-2">Trimestre</th><th scope="col" class="p-2">Código</th><th scope="col" class="p-2">Actividad</th><th scope="col" class="p-2">Nota</th><th scope="col" class="p-2">Entrega</th></tr></thead><tbody>'+activityRows+'</tbody></table></div>':'')+'</section>';
+      }).join('');
+    }
+
     function renderStudentProfile() {
       const groupSelect = document.getElementById('profile-group-select');
       const studentSelect = document.getElementById('profile-student-select');
@@ -13586,6 +13642,7 @@ function renderSchedule() {
       document.getElementById('profile-attendance-detail').innerHTML = Object.entries(countLabels).map(([k,label])=>`<div class="rounded-xl bg-[#f4f6f1] p-3 text-center"><p class="text-xl font-black text-[#172226]">${attendance.counts[k]||0}</p><p class="text-[11px] font-bold text-[#66767a]">${label}</p></div>`).join('');
 
       document.getElementById('profile-attendance-history').innerHTML = studentAttendanceHistoryHTML(studentAttendanceHistoryForGroup(attendance.records,group));
+      renderHistoricalStudentGroups(student);
 
       const atbody=document.getElementById('profile-activities-tbody');
       atbody.innerHTML=activityRows.length?activityRows.map(({activity:a,result:r})=>`<tr class="border-b"><td class="p-2 font-bold">${escapeHTML(a.trimester||'—')}</td><td class="p-2">${escapeHTML(a.activity_code||'—')}</td><td class="p-2">${escapeHTML(a.activity_name||'')}</td><td class="p-2">${escapeHTML(activityTypeLabel(a.activity_type))}</td><td class="p-2">${escapeHTML(deliveryStatusLabel(r?.delivery_status))}</td><td class="p-2 font-bold">${r&&r.grade!==null&&r.grade!==undefined&&r.grade!==''?Number(r.grade).toFixed(1):'—'}</td></tr>`).join(''):'<tr><td colspan="6" class="p-4 text-center text-[#66767a]">Sin actividades registradas.</td></tr>';
@@ -24693,11 +24750,12 @@ function readSecretariatGradePaste(text,students) {
   for (const [index,line] of text.split(/\r\n?|\n/).entries()) {
     if (!line.trim()) continue;
     const cells=line.split('\t').map(cell=>cell.trim());
-    const [numberText,raw]=cells;
     const label='Fila '+(index+1)+' · ';
-    if (cells.length!==2) throw Error(label+'pega dos columnas de Excel.');
+    if (cells.length!==2&&cells.length!==3) throw Error(label+'pega dos columnas o las tres columnas de la plantilla.');
+    const numberText=cells[0],raw=cells.at(-1);
     const header=first && /^(?:numero(?: de lista)?|n\.?[º°]|no\.?|lista)$/.test(g131Normalize(numberText)) &&
-      /^(?:calificacion|nota)$/.test(g131Normalize(raw));
+      /^(?:calificacion|nota)$/.test(g131Normalize(raw)) &&
+      (cells.length===2||/^(?:alumno|nombre(?: del alumno)?)$/.test(g131Normalize(cells[1])));
     first=false;
     if (header || raw==='') continue;
     const number=Number(numberText);
@@ -24724,7 +24782,10 @@ function downloadSecretariatPasteTemplate() {
   if (!unique.length) {status.textContent='El grupo no tiene números de lista únicos para la plantilla.';return;}
   const groupLabel=formatGradeDisplay(group.grade,group.group_name).replace(/[^a-zA-Z0-9_-]+/g,'_');
   downloadCSV('Plantilla_Secretaria_'+groupLabel+'_'+term+'.csv',
-    [['Número de lista','Calificación'],...unique.map(([number])=>[number,''])]);
+    [['Número de lista','Alumno','Calificación'],...unique.map(([number,id])=>{
+      const name=students.find(student=>student.student_id===id)?.full_name??'';
+      return [number,g140CsvCell(String(name).replace(/\s+/g,' ').trim()),''];
+    })]);
   const omitted=students.length-unique.length;
   status.textContent='Plantilla descargada para '+term+'.'+
     (omitted?' Se omitieron '+omitted+' alumnos con números de lista inválidos o repetidos.':'');
