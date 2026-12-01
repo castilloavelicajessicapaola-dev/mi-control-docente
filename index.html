@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G409 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G411 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -13303,9 +13303,13 @@ function renderSchedule() {
       return ['',text||'Turno sin definir','other'];
     }
 
+    function compactGroupShiftLabel(shift) {
+      const [, label, tone] = groupShiftBadge(shift);
+      return ({morning: 'T/M', evening: 'T/V'}[tone] ?? label);
+    }
+
     function formatGroupLabelWithShift(group, school, compact = false) {
-      const [, fullShift, tone] = groupShiftBadge(group.shift);
-      const shift = compact ? ({morning: 'T/M', evening: 'T/V'}[tone] ?? fullShift) : fullShift;
+      const shift = compact ? compactGroupShiftLabel(group.shift) : groupShiftBadge(group.shift)[1];
       return [shift, formatGradeDisplay(group.grade, group.group_name), group.subject, school?.school_name].filter(Boolean).join(' · ');
     }
 
@@ -20835,11 +20839,11 @@ const g139OriginalRender=renderAdvancedAttendance;renderAdvancedAttendance=funct
 g131Topics.push({id:'attendance-streak',title:'Revisar faltas consecutivas',intro:'Las alertas se calculan con los registros guardados del grupo y el rango de fechas del reporte avanzado de asistencia.',steps:['Selecciona grupo, fecha inicial y fecha final en el reporte avanzado de Asistencia.','Ajusta el umbral entre 2 y 10 faltas seguidas. Solo F suma a la racha; otra marca o una fecha del grupo sin marca del alumno la interrumpe.','Revisa el detalle antes de registrar un seguimiento. Una fecha sin registros de todo el grupo no permite saber si hubo clase o falta.'],note:'SA es Salida anticipada. No se convierte en falta ni se modifica ningún dato al consultar alertas. Las rachas son una señal de revisión y no un diagnóstico.',tags:'racha faltas consecutivas alerta umbral asistencia fechas salida anticipada SA',related:['attendance','followup','reports']});
 </script><script id="g140-report-module">/* Portable attendance reports with explicit scope and safe text. */
 const g140OriginalData=getAdvancedAttendanceData;getAdvancedAttendanceData=function(){const data=g140OriginalData();data.g140Search=document.getElementById('advanced-attendance-search')?.value||'';data.g140OnlyAlerts=!!document.getElementById('g140-only-alerts')?.checked;data.g140Total=data.rows.length;if(data.g140OnlyAlerts)data.rows=data.rows.filter(r=>r.alerts.length);return data;};
-function g140Scope(data){const school=localData.schools.find(s=>s.school_id===data.group?.school_id);return {school:school?.school_name||'Escuela sin nombre',group:data.group?formatGradeDisplay(data.group.grade,data.group.group_name):'',subject:data.group?.subject||'',range:(data.start||'Sin límite inicial')+' a '+(data.end||'Sin límite final'),search:data.g140Search||'Sin búsqueda',mode:data.g140OnlyAlerts?'Solo alumnos con alertas':'Todos los alumnos filtrados',threshold:data.threshold,streak:data.g139Threshold};}
+function g140Scope(data){const school=localData.schools.find(s=>s.school_id===data.group?.school_id);return {school:school?.school_name||'Escuela sin nombre',group:data.group?formatGradeDisplay(data.group.grade,data.group.group_name):'',shift:compactGroupShiftLabel(data.group?.shift),subject:data.group?.subject||'',range:(data.start||'Sin límite inicial')+' a '+(data.end||'Sin límite final'),search:data.g140Search||'Sin búsqueda',mode:data.g140OnlyAlerts?'Solo alumnos con alertas':'Todos los alumnos filtrados',threshold:data.threshold,streak:data.g139Threshold};}
 function g140Ready(){const data=getAdvancedAttendanceData();if(!data.group){showToast('Selecciona un grupo.');return null;}if(data.g139Invalid){showToast('Corrige el rango de fechas antes de exportar.');return null;}return data;}
 function g140CsvCell(value){const text=String(value??'');return /^[\s]*[=+@-]/.test(text)?"'"+text:text;}
-function g140CSVRows(data){const scope=g140Scope(data),rows=[['Escuela',scope.school],['Grupo',scope.group],['Asignatura',scope.subject],['Fechas',scope.range],['Búsqueda',scope.search],['Vista',scope.mode],['Umbral de asistencia %',scope.threshold],['Umbral de faltas consecutivas',scope.streak],['Criterios','P, R y RJ suman al porcentaje. SA es Salida anticipada. Las fechas sin marca del alumno interrumpen la racha; no se infieren faltas en fechas sin registros del grupo.'],['Número','Alumno','Registros','Asistencia %','P','F','R','FJ','RJ','SA','Racha máxima F','Fechas del grupo sin marca','Alertas']];for(const r of data.rows)rows.push([r.student.student_number??'',r.student.full_name||'',r.records.length,r.percentage===null?'':Math.round(r.percentage),r.counts.P,r.counts.F,r.counts.R,r.counts.FJ,r.counts.RJ,r.counts.SA,r.maxFStreak,r.g139Missing||0,r.alerts.join(' | ')]);return rows.map(row=>row.map(g140CsvCell));}
-function g140HTML(data){const scope=g140Scope(data),e=value=>escapeHTML(String(value??'')),rows=data.rows.map(r=>'<tr><td>'+e(r.student.student_number??'')+'</td><td>'+e(r.student.full_name||'')+'</td><td>'+r.records.length+'</td><td>'+(r.percentage===null?'Sin datos':Math.round(r.percentage)+'%')+'</td><td>'+r.counts.F+'</td><td>'+r.counts.FJ+'</td><td>'+(r.counts.R+r.counts.RJ)+'</td><td>'+r.counts.SA+'</td><td>'+r.maxFStreak+'</td><td>'+(r.g139Missing||0)+'</td><td>'+e(r.alerts.join(' · ')||'Sin alertas')+'</td></tr>').join('');return '<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reporte de asistencia · Mi Control Docente G305</title><style>body{font-family:Arial,sans-serif;color:#172226;margin:24px;line-height:1.5}h1{font-size:24px;color:#145b4b}p{font-size:13px}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:12px}td,th{border:1px solid #ccd6cf;padding:8px;text-align:left;vertical-align:top}th{background:#edf7f1}thead{display:table-header-group}tr{break-inside:avoid}@media print{@page{size:landscape;margin:12mm}body{margin:0}.table-wrap{overflow:visible}td,th{padding:5px;font-size:10px}}</style></head><body><h1>Reporte de asistencia y alertas</h1><p><strong>'+e(scope.school)+' · '+e(scope.group)+'</strong><br>'+e(scope.subject)+' · Ciclo '+e(getGroupSchoolYear(data.group))+'<br>Fechas: '+e(scope.range)+'<br>Búsqueda: '+e(scope.search)+' · Vista: '+e(scope.mode)+'<br>Umbral de asistencia: '+e(scope.threshold)+' % · Alerta desde '+e(scope.streak)+' faltas consecutivas.<br>'+data.rows.length+' alumnos incluidos · Generado: '+e(new Date().toLocaleString('es-MX'))+'</p><p>P, R y RJ suman al porcentaje. SA significa Salida anticipada. Una marca distinta de F o una fecha del grupo sin marca del alumno interrumpe la racha. No se infieren faltas en fechas sin registros del grupo. Las alertas requieren revisión docente.</p><div class="table-wrap"><table><thead><tr><th>N.º</th><th>Alumno</th><th>Registros</th><th>Asistencia</th><th>F</th><th>FJ</th><th>Retardos</th><th>SA</th><th>Racha F</th><th>Fechas sin marca</th><th>Alertas</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(data.rows.length?'':'<p>No hay alumnos con los filtros elegidos.</p>')+'<p>Archivo de consulta. Para imprimir o guardar como PDF utiliza el menú de impresión del navegador.</p></body></html>';}
+function g140CSVRows(data){const scope=g140Scope(data),rows=[['Escuela',scope.school],['Grupo',scope.group],['Turno',scope.shift],['Asignatura',scope.subject],['Fechas',scope.range],['Búsqueda',scope.search],['Vista',scope.mode],['Umbral de asistencia %',scope.threshold],['Umbral de faltas consecutivas',scope.streak],['Criterios','P, R y RJ suman al porcentaje. SA es Salida anticipada. Las fechas sin marca del alumno interrumpen la racha; no se infieren faltas en fechas sin registros del grupo.'],['Número','Alumno','Registros','Asistencia %','P','F','R','FJ','RJ','SA','Racha máxima F','Fechas del grupo sin marca','Alertas']];for(const r of data.rows)rows.push([r.student.student_number??'',r.student.full_name||'',r.records.length,r.percentage===null?'':Math.round(r.percentage),r.counts.P,r.counts.F,r.counts.R,r.counts.FJ,r.counts.RJ,r.counts.SA,r.maxFStreak,r.g139Missing||0,r.alerts.join(' | ')]);return rows.map(row=>row.map(g140CsvCell));}
+function g140HTML(data){const scope=g140Scope(data),e=value=>escapeHTML(String(value??'')),rows=data.rows.map(r=>'<tr><td>'+e(r.student.student_number??'')+'</td><td>'+e(r.student.full_name||'')+'</td><td>'+r.records.length+'</td><td>'+(r.percentage===null?'Sin datos':Math.round(r.percentage)+'%')+'</td><td>'+r.counts.F+'</td><td>'+r.counts.FJ+'</td><td>'+(r.counts.R+r.counts.RJ)+'</td><td>'+r.counts.SA+'</td><td>'+r.maxFStreak+'</td><td>'+(r.g139Missing||0)+'</td><td>'+e(r.alerts.join(' · ')||'Sin alertas')+'</td></tr>').join('');return '<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reporte de asistencia · Mi Control Docente G305</title><style>body{font-family:Arial,sans-serif;color:#172226;margin:24px;line-height:1.5}h1{font-size:24px;color:#145b4b}p{font-size:13px}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:12px}td,th{border:1px solid #ccd6cf;padding:8px;text-align:left;vertical-align:top}th{background:#edf7f1}thead{display:table-header-group}tr{break-inside:avoid}@media print{@page{size:landscape;margin:12mm}body{margin:0}.table-wrap{overflow:visible}td,th{padding:5px;font-size:10px}}</style></head><body><h1>Reporte de asistencia y alertas</h1><p><strong>'+e(scope.school)+' · '+e(scope.group)+' · '+e(scope.shift)+'</strong><br>'+e(scope.subject)+' · Ciclo '+e(getGroupSchoolYear(data.group))+'<br>Fechas: '+e(scope.range)+'<br>Búsqueda: '+e(scope.search)+' · Vista: '+e(scope.mode)+'<br>Umbral de asistencia: '+e(scope.threshold)+' % · Alerta desde '+e(scope.streak)+' faltas consecutivas.<br>'+data.rows.length+' alumnos incluidos · Generado: '+e(new Date().toLocaleString('es-MX'))+'</p><p>P, R y RJ suman al porcentaje. SA significa Salida anticipada. Una marca distinta de F o una fecha del grupo sin marca del alumno interrumpe la racha. No se infieren faltas en fechas sin registros del grupo. Las alertas requieren revisión docente.</p><div class="table-wrap"><table><thead><tr><th>N.º</th><th>Alumno</th><th>Registros</th><th>Asistencia</th><th>F</th><th>FJ</th><th>Retardos</th><th>SA</th><th>Racha F</th><th>Fechas sin marca</th><th>Alertas</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(data.rows.length?'':'<p>No hay alumnos con los filtros elegidos.</p>')+'<p>Archivo de consulta. Para imprimir o guardar como PDF utiliza el menú de impresión del navegador.</p></body></html>';}
 exportAdvancedAttendanceCSV=function(){const data=g140Ready();if(!data)return false;downloadCSV('asistencia_alertas_G305_'+getLocalDateISO()+'.csv',g140CSVRows(data));return true;};
 printAdvancedAttendance=function(){const data=g140Ready();if(!data)return false;const win=window.open('','_blank');if(!win){showToast('Permite ventanas emergentes para imprimir.');return false;}win.document.write(g140HTML(data));win.document.close();win.focus();setTimeout(()=>win.print(),250);return true;};
 function g140DownloadHTML(){const data=g140Ready();if(!data)return false;const blob=new Blob([g140HTML(data)],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='reporte_asistencia_G305_'+getLocalDateISO()+'.html';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);return true;}
@@ -21759,7 +21763,7 @@ function g231Render(){const host=document.getElementById('g231-results');host.re
 const g231Panel=document.createElement('details');g231Panel.id='g231-attendance-pending';g231Panel.innerHTML='<summary>Listas de asistencia pendientes</summary><p>Resumen temporal de esta sesión. No sustituye el guardado y se pierde al cerrar la aplicación.</p><p id="g231-status" role="status" aria-live="polite"></p><div id="g231-results"></div>';document.getElementById('g230-capture-status').after(g231Panel);const g231OriginalNotice=g230Notice;g230Notice=function(){g231OriginalNotice();g231Render();};g231Render();
 g131Topics.push({id:'attendance-pending-overview',title:'Localizar asistencias pendientes',intro:'Asistencia muestra las listas con marcas sin guardar de esta sesión.',steps:['Abre Listas de asistencia pendientes para ver grupo, fecha y cantidad de marcas.','Pulsa Abrir esta lista y revisa las marcas. La búsqueda se limpia para mostrar el grupo completo.','Guarda y espera la verificación. Repite con las demás listas antes de cerrar.'],note:'El resumen es temporal y no se incluye como asistencia guardada en el respaldo. No elimina registros al abrir una lista.',tags:'asistencia pendientes listas fecha grupo sesión',related:['attendance-filter-drafts','attendance-batch-check']});
 </script><script id="g232-attendance-copy-module">/* Export and exit protection for session-only attendance drafts. */
-function g232Rows(contexts,data,at){const labels={P:'Presente',R:'Retardo',F:'Falta',FJ:'Falta justificada',RJ:'Retardo justificado',SA:'Salida anticipada'},rows=[['Contenido','Marcas de asistencia pendientes; no confirma guardado'],['Generado',at],['Criterio','Copia de consulta. No se importa automáticamente ni sustituye el respaldo JSON. Los nombres y datos de grupo son referencias actuales.'],[],['Escuela','Grupo','Ciclo','Asignatura','Fecha','ID alumno','Número','Alumno','Estado','Descripción','Revisión']];let count=0;for(const context of contexts){const group=data.groups.find(g=>g.group_id===context.groupId),school=group&&(data.schools||[]).find(s=>s.school_id===group.school_id);for(const [id,status] of Object.entries(context.marks)){const student=data.students.find(s=>s.student_id===id);rows.push([school?.school_name||'',group?formatGradeDisplay(group.grade,group.group_name):context.groupId,group?getGroupSchoolYear(group):'',group?.subject||'',context.date,id,student?.student_number??'',student?.full_name||'Alumno no disponible',status,labels[status]||'Estado por revisar',[!group?'Grupo no disponible':'',!student||student.group_id!==context.groupId?'Revisar referencia del alumno':'',!g125DateValid(context.date)?'Fecha inválida':''].filter(Boolean).join('; ')]);count++;}}if(!count)throw Error('No hay marcas pendientes para descargar.');return rows.map(row=>row.map(g140CsvCell));}
+function g232Rows(contexts,data,at){const labels={P:'Presente',R:'Retardo',F:'Falta',FJ:'Falta justificada',RJ:'Retardo justificado',SA:'Salida anticipada'},rows=[['Contenido','Marcas de asistencia pendientes; no confirma guardado'],['Generado',at],['Criterio','Copia de consulta. No se importa automáticamente ni sustituye el respaldo JSON. Los nombres y datos de grupo son referencias actuales.'],[],['Escuela','Grupo','Turno','Ciclo','Asignatura','Fecha','ID alumno','Número','Alumno','Estado','Descripción','Revisión']];let count=0;for(const context of contexts){const group=data.groups.find(g=>g.group_id===context.groupId),school=group&&(data.schools||[]).find(s=>s.school_id===group.school_id);for(const [id,status] of Object.entries(context.marks)){const student=data.students.find(s=>s.student_id===id);rows.push([school?.school_name||'',group?formatGradeDisplay(group.grade,group.group_name):context.groupId,compactGroupShiftLabel(group?.shift),group?getGroupSchoolYear(group):'',group?.subject||'',context.date,id,student?.student_number??'',student?.full_name||'Alumno no disponible',status,labels[status]||'Estado por revisar',[!group?'Grupo no disponible':'',!student||student.group_id!==context.groupId?'Revisar referencia del alumno':'',!g125DateValid(context.date)?'Fecha inválida':''].filter(Boolean).join('; ')]);count++;}}if(!count)throw Error('No hay marcas pendientes para descargar.');return rows.map(row=>row.map(g140CsvCell));}
 function g232Download(){if(g229Busy)return false;try{g230Remember();const contexts=[...g230Drafts.entries()].map(([key,marks])=>{const [groupId,date]=JSON.parse(key);return {groupId,date,marks:{...marks}};}),rows=g232Rows(contexts,localData,new Date().toLocaleString('es-MX'));downloadCSV('asistencias_pendientes_G305_'+getLocalDateISO()+'.csv',rows);document.getElementById('g232-status').textContent='Copia CSV preparada. Las marcas siguen pendientes: guarda y verifica cada lista antes de cerrar.';return true;}catch(error){document.getElementById('g232-status').textContent=error.message;return false;}}
 function g232BeforeUnload(event){g230Remember();if(g229Busy||g231Rows().length){event.preventDefault();event.returnValue='';return '';}}
 window.addEventListener('beforeunload',g232BeforeUnload);
@@ -21825,7 +21829,7 @@ const g238Panel=document.createElement('details');g238Panel.id='g238-stored-atte
 g131Topics.push({id:'stored-attendance-check',title:'Comprobar lo que está guardado en asistencia',intro:'Puedes distinguir la lectura de IndexedDB de las marcas pendientes de la pantalla.',steps:['Elige grupo y fecha y abre Comprobar asistencia guardada.','Consulta estados válidos, alumnos sin registro y posibles duplicados o estados inválidos.','Revisa la captura y guarda si corresponde. Vuelve a comprobar después.'],note:'La comprobación no repara ni elimina datos. No tener registro no se convierte automáticamente en falta. La reapertura real debe probarse en tu navegador.',tags:'asistencia guardada comprobar faltantes duplicados indexeddb',related:['attendance-batch-check','attendance-complete-counts']});
 </script><script id="g239-attendance-audit-csv-module">/* Export exactly the last successful stored attendance audit, never drafts. */
 let g239Report=null;
-function g239Rows(report){const header=['Grupo','Asignatura','Ciclo','Fecha de asistencia','Comprobado el','Número','Alumno activo','Estado guardado','Revisión','Registros de inactivos conservados','Registros sin alumno disponible'];const base=[formatGradeDisplay(report.group.grade,report.group.group_name),report.group.subject||'',getGroupSchoolYear(report.group),report.date,report.at];const rows=report.rows.map(row=>[...base,row.number,row.name,row.status,row.issue||'Registro válido',report.inactive,report.unavailable]);if(!rows.length)rows.push([...base,'','','','Sin alumnos activos',report.inactive,report.unavailable]);return [header,...rows].map(row=>row.map(g140CsvCell));}
+function g239Rows(report){const header=['Grupo','Turno','Asignatura','Ciclo','Fecha de asistencia','Comprobado el','Número','Alumno activo','Estado guardado','Revisión','Registros de inactivos conservados','Registros sin alumno disponible'];const base=[formatGradeDisplay(report.group.grade,report.group.group_name),compactGroupShiftLabel(report.group.shift),report.group.subject||'',getGroupSchoolYear(report.group),report.date,report.at];const rows=report.rows.map(row=>[...base,row.number,row.name,row.status,row.issue||'Registro válido',report.inactive,report.unavailable]);if(!rows.length)rows.push([...base,'','','','Sin alumnos activos',report.inactive,report.unavailable]);return [header,...rows].map(row=>row.map(g140CsvCell));}
 function g239Download(){if(!g239Report||g238Busy||g229Busy)return false;try{downloadCSV('Mi_Control_Docente_G305_Asistencia_comprobada_'+g239Report.date+'.csv',g239Rows(g239Report));return true;}catch(error){document.getElementById('g239-export-status').textContent='No se pudo descargar: '+error.message;return false;}}
 const g239Button=document.createElement('button');g239Button.id='g239-download';g239Button.type='button';g239Button.textContent='Descargar comprobación guardada (CSV)';g239Button.disabled=true;g239Button.onclick=g239Download;document.getElementById('g238-check').after(g239Button);const g239Status=document.createElement('p');g239Status.id='g239-export-status';g239Status.setAttribute('role','status');g239Button.after(g239Status);
 const g239OriginalClear=g238Clear;g238Clear=function(){g239OriginalClear();g239Report=null;g239Button.disabled=true;g239Status.textContent='Primero comprueba la asistencia guardada. El CSV no incluye marcas pendientes.';};
@@ -23788,6 +23792,151 @@ rosterEditor('form').addEventListener('submit',async event=>{
   } finally {rosterSaving=false;button.disabled=false;}
 });
 
+</script>
+<script id="prefecture-attendance-report">
+function prefectureSchedule(group) {
+  const days = Array.from({length:7}, () => []);
+  for (const entry of localData.schedule || []) {
+    if (entry.group_id !== group.group_id || entry.status === 'ARCHIVED') continue;
+    const day = days[Number(entry.day_of_week)];
+    const start = minutesFromTime(entry.start_time), end = minutesFromTime(entry.end_time);
+    if (day && start !== null && end !== null && start >= 0 && end <= 1440 && end > start) day.push([start,end]);
+  }
+  return days.map(intervals => {
+    const merged = [];
+    for (const [start,end] of intervals.sort((a,b)=>a[0]-b[0])) {
+      const last = merged.at(-1);
+      if (last && start <= last[1]) last[1] = Math.max(last[1],end);
+      else merged.push([start,end]);
+    }
+    const exact = merged.length && merged.every(([a,b]) => (b-a)%50 === 0);
+    return {scheduled:merged.length>0,modules:exact ? merged.reduce((sum,[a,b])=>sum+(b-a)/50,0) : null};
+  });
+}
+
+function prefectureAttendance(group, start, end, term) {
+  const dayName = new Intl.DateTimeFormat('es-MX',{weekday:'long',timeZone:'UTC'});
+  const entries = new Map();
+  const allowed = new Set(['P','R','F','FJ','RJ','SA']);
+  for (const row of localData.attendance) {
+    const date = row.attendance_date;
+    if (row.group_id !== group.group_id || (start && date < start) || (end && date > end) ||
+        !g125DateValid(date) || !allowed.has(row.attendance_status)) continue;
+    if (!entries.has(date)) entries.set(date,new Map());
+    const marks = entries.get(date), prior = marks.get(row.student_id);
+    marks.set(row.student_id,prior === undefined || prior === row.attendance_status ? row.attendance_status : null);
+  }
+  const recorded = [...entries.keys()].sort();
+  const schedule = prefectureSchedule(group);
+  const dates = [];
+  const scope = {group_id:group.group_id,school_id:group.school_id};
+  for (let date = recorded[0]; date; date = date === recorded.at(-1) ? '' : addDaysISO(date,1)) {
+    const stamp = new Date(date+'T12:00:00Z');
+    const blocked = getBlockingCalendarEventsForEntry(scope,date).length > 0;
+    if (blocked) continue;
+    const {scheduled,modules} = schedule[stamp.getUTCDay()];
+    if (entries.has(date) || scheduled) dates.push({date,day:dayName.format(stamp),modules,marks:entries.get(date)});
+  }
+
+  const rows = [];
+  const students = localData.students.filter(s=>s.group_id===group.group_id && s.status!=='INACTIVE');
+  for (const student of students) {
+    const streaks = [];
+    let streak = [];
+    function finishStreak() {
+      const modules = streak.reduce((sum,detail)=>sum+(detail.modules??0),0);
+      if (streak.length >= 3 || modules >= 3) streaks.push({streak,modules,unknown:streak.filter(d=>d.modules===null).length});
+      streak = [];
+    }
+    for (const detail of dates) {
+      if (detail.marks?.get(student.student_id)==='F') streak.push(detail);
+      else finishStreak();
+    }
+    finishStreak();
+    if (!streaks.length) continue;
+    const {average,status} = getStudentTrimesterEvaluation(student.student_id,group.group_id,term,false);
+    const missing = getStudentPeriodMissingCount(student.student_id,group.group_id,term);
+    const grade = Number.isFinite(average) ? average.toFixed(1) : '';
+    const performance = grade === '' ? 'Sin calificación' : status==='PASS' ? 'Alcanza el criterio' : 'Requiere seguimiento';
+    rows.push({student,streaks,grade,performance,missing});
+  }
+  rows.sort((a,b)=>Number(a.student.student_number||999)-Number(b.student.student_number||999)||
+    String(a.student.full_name||'').localeCompare(String(b.student.full_name||''),'es-MX'));
+  const school = localData.schools.find(s=>s.school_id===group.school_id);
+  return {rows,groupLabel:formatGroupLabelWithShift(group,school,true),cycle:getGroupSchoolYear(group),term,start,end};
+}
+
+const prefectureColumns = ['N.º','Alumno','Racha','Fecha de falta','Día','Módulos de 50 min (fecha)','Fechas en la racha','Módulos de 50 min (racha)','Promedio / 10','Desempeño','Actividades sin entregar'];
+
+function prefectureTableRows(report) {
+  return report.rows.flatMap(row=>row.streaks.flatMap(({streak,modules,unknown},index)=>streak.map(detail=>[
+    row.student.student_number??'',row.student.full_name||'',index+1,detail.date,detail.day,
+    detail.modules??'Por verificar',streak.length,unknown ? (modules ? modules+' + por verificar' : 'Por verificar') : modules,
+    row.grade,row.performance,row.missing
+  ])));
+}
+
+const prefectureMethod = 'Se incluye una racha de 3 o más fechas con falta (F) o de al menos 3 módulos estimados consecutivos. Las marcas distintas de F y las clases con horario sin marca interrumpen la racha. Se excluyen las suspensiones del calendario. Los módulos se estiman con el horario actual y pueden variar si hubo cambios o faltas parciales. Verifica las fechas sin una equivalencia de 50 minutos. Los totales de cada racha se repiten como referencia.';
+function prefectureTableHTML(report, rows) {
+  const cell = value=>escapeHTML(String(value??''));
+  const summary = report.groupLabel+' · Ciclo '+report.cycle+' · Desempeño '+report.term;
+  const range = 'Asistencia: '+(report.start||'Sin límite inicial')+' a '+(report.end||'Sin límite final');
+  return '<p><strong>'+cell(summary)+'</strong><br>'+cell(range)+' · '+report.rows.length+' alumno(s)</p>'+
+    (rows.length ? '<div class="overflow-x-auto"><table><thead><tr>'+prefectureColumns.map(label=>'<th scope="col">'+cell(label)+'</th>').join('')+
+      '</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(value=>'<td>'+cell(value)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+      : '<p>No hay alumnos que cumplan el criterio en el rango consultado.</p>');
+}
+
+function prefectureRun(action) {
+  const host = document.getElementById('prefecture-preview');
+  const term = document.getElementById('prefecture-term').value || getPendingAcademicTrimester();
+  const group = localData.groups.find(g=>g.group_id===document.getElementById('advanced-attendance-group').value);
+  const start = document.getElementById('advanced-attendance-start').value;
+  const end = document.getElementById('advanced-attendance-end').value;
+  if (!group || (start && !g125DateValid(start)) || (end && !g125DateValid(end)) || (start && end && start > end)) {
+    host.textContent='Selecciona un grupo y revisa el rango de fechas.';
+    return;
+  }
+  const report = prefectureAttendance(group,start,end,term);
+  const rows = prefectureTableRows(report);
+  const body = prefectureTableHTML(report,rows);
+  host.innerHTML = body;
+  if (action === 'csv') {
+    downloadCSV('Reporte_Prefectura_'+getLocalDateISO()+'.csv',[
+      ['Reporte para Prefectura'],['Grupo',report.groupLabel],['Ciclo',report.cycle],['Trimestre del desempeño',term],
+      ['Asistencia desde',start||'Sin límite inicial'],['Asistencia hasta',end||'Sin límite final'],
+      ['Alumnos incluidos',report.rows.length],['Criterio',prefectureMethod],[],prefectureColumns,...rows
+    ].map(row=>row.map(g140CsvCell)));
+  }
+  if (action === 'print') {
+    const win = window.open('','_blank');
+    if (!win) return showToast('Permite las ventanas emergentes para imprimir.');
+    win.document.write('<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><title>Reporte para Prefectura</title>'+
+      '<style>body{font:13px Arial,sans-serif;color:#172226;margin:20px}h1{font-size:22px}table{border-collapse:collapse;width:100%}th,td{padding:6px;border:1px solid #a9bab1;text-align:left}th{background:#eaf3ed}thead{display:table-header-group}tr{break-inside:avoid} @media print{@page{size:landscape;margin:12mm}body{margin:0}}</style></head><body>'+
+      '<h1>Reporte para Prefectura</h1><p>'+prefectureMethod+'</p>'+body+'</body></html>');
+    win.document.close();
+    win.focus();
+    setTimeout(()=>win.print(),250);
+  }
+}
+
+const prefecturePanel = document.createElement('details');
+prefecturePanel.className = 'mt-4 rounded-xl border border-[#d9e1da] p-4';
+prefecturePanel.innerHTML = '<summary class="cursor-pointer font-bold text-[#145b4b]">Reporte para Prefectura</summary>'+
+  '<p class="my-2 text-sm">Usa el grupo y las fechas de Analítica de asistencia. El desempeño se calcula con las calificaciones guardadas.</p>'+
+  '<p class="my-2 text-xs">'+prefectureMethod+'</p>'+
+  '<div class="flex flex-wrap items-end gap-2"><label for="prefecture-term" class="text-sm font-bold">Trimestre del desempeño<select id="prefecture-term" class="block rounded-lg border p-2"><option value="">Trimestre activo</option><option value="T1">Trimestre 1</option><option value="T2">Trimestre 2</option><option value="T3">Trimestre 3</option></select></label>'+
+  '<button type="button" class="rounded-lg border px-3 py-2 text-sm font-bold" data-prefecture="preview">Ver reporte</button>'+
+  '<button type="button" class="rounded-lg border px-3 py-2 text-sm font-bold" data-prefecture="csv">Descargar CSV</button>'+
+  '<button type="button" class="rounded-lg border px-3 py-2 text-sm font-bold" data-prefecture="print">Imprimir / Guardar PDF</button></div>'+
+  '<div id="prefecture-preview" class="mt-3 text-sm [&_table]:w-full [&_th]:text-left [&_td]:border-b [&_td]:p-2 [&_th]:p-2"></div>';
+document.getElementById('g140-report-options').after(prefecturePanel);
+for (const button of prefecturePanel.querySelectorAll('[data-prefecture]')) {
+  button.onclick = ()=>prefectureRun(button.dataset.prefecture);
+}
+for (const id of ['advanced-attendance-group','advanced-attendance-start','advanced-attendance-end','prefecture-term']) {
+  document.getElementById(id).addEventListener('change',()=>document.getElementById('prefecture-preview').replaceChildren());
+}
 </script>
 </body>
 </html>
