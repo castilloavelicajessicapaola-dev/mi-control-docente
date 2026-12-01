@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G420 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G421 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -1098,7 +1098,11 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
           <section id="g65-panel-secretariat" class="g65-panel hidden space-y-3 rounded-3xl border border-[#d9e1da] bg-white p-5">
             <h3 class="serif text-2xl font-bold text-[#145b4b]">Concentrado anual de calificaciones reportadas a Secretaría</h3>
             <p id="secretariat-annual-scope" class="font-semibold"></p>
-            <p class="text-sm text-[#66767a]">Captura notas enteras de 0 a 10 y guarda cada trimestre. El promedio anual se actualiza cuando las tres notas están guardadas.</p>
+            <p class="text-sm text-[#66767a]">Captura notas enteras de 0 a 10. El promedio anual se actualiza cuando las tres notas están guardadas.</p>
+            <div class="flex flex-wrap items-center gap-3">
+              <button id="secretariat-annual-save" type="button" class="rounded-lg bg-[#145b4b] px-4 py-2 text-sm font-bold text-white disabled:opacity-50" disabled>Guardar calificaciones reportadas</button>
+            <p id="secretariat-annual-status" role="status" class="text-sm"></p>
+            </div>
             <div class="overflow-x-auto">
               <table class="w-full border-collapse text-left text-sm">
                 <thead class="border-b bg-slate-50"><tr><th scope="col" class="p-2">N.º</th><th scope="col" class="p-2">Alumno</th><th scope="col" class="p-2">Trimestre 1</th><th scope="col" class="p-2">Trimestre 2</th><th scope="col" class="p-2">Trimestre 3</th><th scope="col" class="p-2">Promedio anual</th></tr></thead>
@@ -1110,7 +1114,6 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               <button type="button" data-secretariat-term="T2" class="rounded-lg border px-3 py-2 text-sm font-bold disabled:opacity-50" disabled>Guardar trimestre 2</button>
               <button type="button" data-secretariat-term="T3" class="rounded-lg border px-3 py-2 text-sm font-bold disabled:opacity-50" disabled>Guardar trimestre 3</button>
             </div>
-            <p id="secretariat-annual-status" role="status" class="text-sm"></p>
           </section>
         </section>
 
@@ -24365,27 +24368,28 @@ function secretariatGradeChanges(saved, updates, eligibleIds) {
   return grades;
 }
 
-async function secretariatWriteGrades(context,updates) {
+async function secretariatWriteGrades(groupId,batch) {
   const db = await openDatabase();
   return new Promise((resolve,reject)=>{
     const tx = db.transaction(['settings','groups','students'],'readwrite');
     const settings = tx.objectStore('settings');
-    const groupId = context.group.group_id;
     const groupRequest = tx.objectStore('groups').get(groupId);
     const studentsRequest = tx.objectStore('students').getAll();
-    const savedRequest = settings.get(context.key);
-    let remaining=3, result, failure;
+    const savedRequests = [...batch.keys()].map(key=>[key,settings.get(key)]);
+    let remaining=2+savedRequests.length, result, failure;
     const ready = ()=>{
       if (--remaining) return;
       try {
         const group=groupRequest.result;
         if (!group || group.status==='ARCHIVED') throw Error('El grupo ya no está disponible.');
         const ids = new Set(studentsRequest.result.filter(row=>row.group_id===groupId).map(row=>row.student_id));
-        result=secretariatGradeChanges(savedRequest.result?.value??{},updates,ids);
-        settings.put({key:context.key,value:result});
+        result=new Map(savedRequests.map(([key,request])=>[
+          key,secretariatGradeChanges(request.result?.value??{},batch.get(key),ids)
+        ]));
+        for (const [key,value] of result) settings.put({key,value});
       } catch (error) {failure=error;tx.abort();}
     };
-    for (const request of [groupRequest,studentsRequest,savedRequest]) request.onsuccess=ready;
+    for (const request of [groupRequest,studentsRequest,...savedRequests.map(([,request])=>request)]) request.onsuccess=ready;
     tx.oncomplete=()=>resolve(result);
     tx.onabort=()=>reject(failure||tx.error||Error('No se pudieron guardar las calificaciones.'));
   });
@@ -24475,6 +24479,7 @@ function renderSecretariatAnnual() {
   const body=document.getElementById('secretariat-annual-rows');
   const status=document.getElementById('secretariat-annual-status');
   const buttons=[...document.querySelectorAll('#secretariat-annual-actions button')];
+  const saveAll=document.getElementById('secretariat-annual-save');
   body.replaceChildren();
   const columns=buttons.map(button=>{
     const term=button.dataset.secretariatTerm;
@@ -24488,7 +24493,8 @@ function renderSecretariatAnnual() {
       button.disabled=secretariatSaving||!hasDraft;
       pending=pending||hasDraft;
     }
-    status.textContent=secretariatSaving?'Guardando notas…':pending?'Hay notas pendientes de guardar.':'';
+    saveAll.disabled=secretariatSaving||!pending;
+    status.textContent=secretariatSaving?'Guardando notas…':pending?'Hay notas pendientes de guardar.':'Sin cambios pendientes.';
   }
   updateActions();
   if (!group) {scope.textContent='El grupo no está disponible en el ciclo activo.';return;}
@@ -24529,12 +24535,18 @@ function renderSecretariatAnnual() {
   }
 }
 
-async function saveSecretariatTerm(context, status, isCurrent) {
-  if (secretariatSaving || !context) return;
-  const draft=secretariatDrafts.get(context.key);
-  if (!draft?.size) return;
-  try {for (const update of draft.values()) secretariatGradeValue(update.raw);}
-  catch (error) {status.textContent=error.message;return;}
+async function saveSecretariatTerms(group, terms, status, isCurrent) {
+  if (secretariatSaving || !group) return;
+  const batch=new Map();
+  for (const term of terms) {
+    const key=secretariatGradeKey(group.group_id,term);
+    const draft=secretariatDrafts.get(key);
+    if (!draft?.size) continue;
+    try {for (const update of draft.values()) secretariatGradeValue(update.raw);}
+    catch (error) {status.textContent='Trimestre '+term.slice(1)+' · '+error.message;return;}
+    batch.set(key,new Map(draft));
+  }
+  if (!batch.size) return;
   const refresh=()=>{
     if (secretariatEl('panel').open && document.getElementById('activities-view').classList.contains('is-active')) renderSecretariatGrades();
     if (secretariatAnnualVisible()) renderSecretariatAnnual();
@@ -24543,9 +24555,12 @@ async function saveSecretariatTerm(context, status, isCurrent) {
   refresh();
   let message;
   try {
-    localData.settings[context.key]=await secretariatWriteGrades(context,new Map(draft));
-    secretariatDrafts.delete(context.key);
-    message='Calificaciones del trimestre '+context.term.slice(1)+' guardadas.';
+    const saved=await secretariatWriteGrades(group.group_id,batch);
+    for (const [key,value] of saved) {
+      localData.settings[key]=value;
+      secretariatDrafts.delete(key);
+    }
+    message=terms.length===1 ? 'Calificaciones del trimestre '+terms[0].slice(1)+' guardadas.' : 'Calificaciones reportadas guardadas.';
   } catch (error) {
     message=error.message||'No se pudieron guardar las calificaciones.';
   } finally {
@@ -24557,18 +24572,21 @@ async function saveSecretariatTerm(context, status, isCurrent) {
 
 function saveSecretariatGrades() {
   const context=secretariatGradeContext();
-  return saveSecretariatTerm(context,secretariatEl('status'),()=>secretariatGradeContext()?.key===context?.key);
+  if (!context) return;
+  return saveSecretariatTerms(context.group,[context.term],secretariatEl('status'),()=>secretariatGradeContext()?.key===context.key);
 }
 
+function saveSecretariatAnnual(terms) {
+  const group=secretariatAnnualGroup();
+  if (!group) return;
+  return saveSecretariatTerms(group,terms,document.getElementById('secretariat-annual-status'),
+    ()=>secretariatAnnualVisible()&&g65ClassroomGroupId===group.group_id);
+}
+
+document.getElementById('secretariat-annual-save').onclick=()=>saveSecretariatAnnual(['T1','T2','T3']);
+
 for (const button of document.querySelectorAll('#secretariat-annual-actions button')) {
-  button.onclick=()=>{
-    const group=secretariatAnnualGroup();
-    if (!group) return;
-    const term=button.dataset.secretariatTerm;
-    const context={group,term,key:secretariatGradeKey(group.group_id,term)};
-    return saveSecretariatTerm(context,document.getElementById('secretariat-annual-status'),
-      ()=>secretariatAnnualVisible()&&g65ClassroomGroupId===group.group_id);
-  };
+  button.onclick=()=>saveSecretariatAnnual([button.dataset.secretariatTerm]);
 }
 
 secretariatEl('panel').addEventListener('toggle',()=>{if (secretariatEl('panel').open) renderSecretariatGrades();});
