@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G417 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G419 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -1799,6 +1799,20 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               <strong>Criterios:</strong> AT = a tiempo, TA = tardía, JU = justificada y SE = sin entregar explícito. Una calificación vacía no convierte una actividad en SE. Una calificación 0 sigue siendo una calificación válida.
             </div>
           </div>
+
+          <details id="secretariat-grades-panel" class="mt-6 rounded-3xl border border-[#d9e1da] bg-white p-5">
+            <summary class="cursor-pointer text-lg font-bold text-[#145b4b]">Calificaciones reportadas a Secretaría</summary>
+            <p id="secretariat-grades-scope" class="mt-3 font-semibold"></p>
+            <p class="my-2 text-sm">Anota la calificación entera de 0 a 10 que entregaste. Para quitar una calificación capturada, deja su campo vacío y guarda.</p>
+            <div class="overflow-x-auto">
+              <table class="w-full border-collapse text-left text-sm">
+                <thead class="border-b bg-slate-50"><tr><th scope="col" class="p-2">N.º</th><th scope="col" class="p-2">Alumno</th><th scope="col" class="p-2">Promedio calculado</th><th scope="col" class="p-2">Nota guardada de Secretaría</th><th scope="col" class="p-2">Capturar nota</th></tr></thead>
+                <tbody id="secretariat-grades-rows"></tbody>
+              </table>
+            </div>
+            <button id="secretariat-grades-save" type="button" class="mt-3 rounded-xl bg-[#145b4b] px-4 py-2 text-sm font-bold text-white disabled:opacity-50" disabled>Guardar notas reportadas</button>
+            <p id="secretariat-grades-status" role="status" class="mt-2 text-sm"></p>
+          </details>
 
           <!-- G4: CONCENTRADO TRIMESTRAL Y ANUAL -->
           <div class="bg-white rounded-3xl border border-[#d9e1da] p-5 mt-6 overflow-x-auto">
@@ -21585,7 +21599,7 @@ function g194Render(){const host=document.getElementById('g194-results');host.re
 function g194Update(){g194PrepareNotes();return g194Render();}
 function g194HTML(report){return '<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reporte para familias G305</title><style>body{font:15px Arial,sans-serif;max-width:1000px;margin:24px auto;padding:16px;color:#172226;line-height:1.6}h1,h2,h3{color:#145b4b}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px;border:1px solid #b5c7bc;text-align:left;overflow-wrap:anywhere}th{background:#edf7f1}thead{display:table-header-group}tr,article{break-inside:avoid}.g194-scroll{overflow:auto}.g194-text{white-space:pre-wrap;overflow-wrap:anywhere}.g194-signatures{margin-top:28px}@media print{body{margin:0;padding:0}.g194-scroll{overflow:visible}h3{break-after:avoid}}</style></head><body><h1>Reporte de seguimiento para la familia</h1>'+g194Body(report)+'</body></html>';}
 function g194Download(){try{const report=g194Capture();g121Download('reporte_familia_G305_'+getLocalDateISO()+'.html',new Blob([g194HTML(report)],{type:'text/html;charset=utf-8'}));document.getElementById('g194-status').textContent='Reporte HTML preparado. Ábrelo para imprimir o guardar PDF desde el navegador.';return true;}catch(error){document.getElementById('g194-status').textContent=error.message;return false;}}
-const g194Panel=document.createElement('details');g194Panel.id='g194-family-report';g194Panel.innerHTML='<summary>Reporte para familias</summary><p>Elige contenidos y revisa la vista previa. Las observaciones solo se incluyen al marcarlas. El archivo se descarga; no se envía a ninguna persona.</p><label>Desde <input id="g194-from" type="date"></label><label>Hasta <input id="g194-to" type="date"></label><label>Trimestre <select id="g194-period"><option value="ALL">Todos</option><option value="T1">T1</option><option value="T2">T2</option><option value="T3">T3</option></select></label><div class="g194-sections"><label><input id="g194-attendance" type="checkbox" checked> Asistencia</label><label><input id="g194-grades" type="checkbox" checked> Calificaciones</label><label><input id="g194-activities" type="checkbox" checked> Actividades</label><label><input id="g194-participation" type="checkbox" checked> Participaciones</label></div><details><summary>Seleccionar observaciones guardadas</summary><div id="g194-observations"></div></details><label>Comentario adicional para la familia <textarea id="g194-message" rows="3" maxlength="2200"></textarea></label><button type="button" onclick="g194Update()">Actualizar vista previa</button> <button type="button" onclick="g194Download()">Descargar reporte para familias HTML</button><p id="g194-status" role="status" aria-live="polite"></p><div id="g194-results"></div>';document.getElementById('g182-integral-report').after(g194Panel);for(const id of ['g194-from','g194-to','g194-period'])document.getElementById(id).onchange=()=>g194Update();for(const id of ['g194-attendance','g194-grades','g194-activities','g194-participation'])document.getElementById(id).onchange=()=>g194Render();document.getElementById('g194-message').oninput=()=>g194Render();g194Panel.addEventListener('toggle',()=>{if(g194Panel.open)g194Update();});const g194OriginalApply=g151Apply;g151Apply=function(...args){const result=g194OriginalApply(...args);if(g194Panel.open)g194Update();return result;};
+const g194Panel=document.createElement('details');g194Panel.id='g194-family-report';g194Panel.innerHTML='<summary>Reporte para familias</summary><p>Elige contenidos y revisa la vista previa. Las observaciones solo se incluyen al marcarlas. El archivo se descarga; no se envía a ninguna persona.</p><label>Desde <input id="g194-from" type="date"></label><label>Hasta <input id="g194-to" type="date"></label><label>Trimestre <select id="g194-period"><option value="ALL">Todos</option><option value="T1">T1</option><option value="T2">T2</option><option value="T3">T3</option></select></label><div class="g194-sections"><label><input id="g194-attendance" type="checkbox" checked> Asistencia</label><label><input id="g194-grades" type="checkbox" checked> Calificaciones</label><label><input id="g194-activities" type="checkbox" checked> Actividades</label><label><input id="g194-participation" type="checkbox" checked> Participaciones</label></div><details><summary>Seleccionar observaciones guardadas</summary><div id="g194-observations"></div></details><label>Comentario adicional para la familia <textarea id="g194-message" rows="3" maxlength="2200"></textarea></label><button type="button" onclick="g194Update()">Actualizar vista previa</button> <button type="button" onclick="g195Print()">Imprimir / Guardar como PDF</button> <button type="button" onclick="g194Download()">Descargar reporte para familias HTML</button><p id="g194-status" role="status" aria-live="polite"></p><div id="g194-results"></div>';document.getElementById('g182-integral-report').after(g194Panel);for(const id of ['g194-from','g194-to','g194-period'])document.getElementById(id).onchange=()=>g194Update();for(const id of ['g194-attendance','g194-grades','g194-activities','g194-participation'])document.getElementById(id).onchange=()=>g194Render();document.getElementById('g194-message').oninput=()=>g194Render();g194Panel.addEventListener('toggle',()=>{if(g194Panel.open)g194Update();});const g194OriginalApply=g151Apply;g151Apply=function(...args){const result=g194OriginalApply(...args);if(g194Panel.open)g194Update();return result;};
 g131Topics.push({id:'family-selected-report',title:'Preparar un reporte para familias',intro:'El perfil permite descargar un reporte con las secciones y observaciones que elijas.',steps:['Abre Reporte para familias y elige fechas, trimestre y secciones. Las fechas se aplican a asistencia, participaciones y observaciones; el trimestre a actividades y promedios.','Marca únicamente las observaciones que quieres incluir y, si lo necesitas, escribe un comentario adicional. Revisa la vista previa con el nombre del alumno.','Descarga el HTML y usa la impresión del navegador para imprimir o guardar PDF. La aplicación no envía el archivo a otras personas.'],note:'Al cambiar de alumno se limpian la selección de observaciones y el comentario adicional. El reporte no modifica notas, asistencia ni seguimientos.',tags:'familia reporte imprimir observaciones seleccionadas asistencia notas actividades participación pdf',related:['student-integral-report','dossier','save-status']});
 </script><script id="g195-family-print-module">/* Identifiable family downloads and a local print action. */
 const g195OriginalCapture=g194Capture;
@@ -21594,8 +21608,39 @@ function g195FilePart(value,fallback){const part=String(value??'').normalize('NF
 function g195Filename(report){const b=report.base;return 'reporte_familia_G305_'+g195FilePart(b.student.student_number,'SN')+'_'+g195FilePart(b.student.full_name,'alumno')+'_'+g195FilePart(b.student.student_id,'sin_id')+'_'+getLocalDateISO()+'.html';}
 const g195OriginalHTML=g194HTML;
 g194HTML=function(report){return g195OriginalHTML(report).replace('</style>','.g195-print{padding:12px 18px;border:1px solid #145b4b;border-radius:8px;background:#145b4b;color:white;cursor:pointer;font:inherit}@media print{.g195-print-tools{display:none!important}}</style>').replace('<body>','<body><div class="g195-print-tools"><button class="g195-print" type="button" onclick="window.print()">Imprimir / Guardar como PDF</button><p>En el cuadro de impresión puedes elegir una impresora o Guardar como PDF.</p></div>');};
+function g195Print() {
+  const status = document.getElementById('g194-status');
+  let printWindow;
+  try {
+    const report = g194Capture();
+    const html = g194HTML(report);
+    printWindow = window.open('','_blank');
+    if (!printWindow) {
+      status.textContent = 'El navegador bloqueó la ventana de impresión. Permite ventanas emergentes o descarga el reporte HTML para imprimirlo.';
+      return false;
+    }
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+  } catch (error) {
+    if (printWindow && !printWindow.closed) printWindow.close();
+    status.textContent = error.message || 'No se pudo preparar el reporte para imprimir.';
+    return false;
+  }
+  status.textContent = 'Reporte listo. En el cuadro de impresión puedes elegir una impresora o Guardar como PDF.';
+  setTimeout(()=>{
+    if (printWindow.closed) return;
+    try {
+      printWindow.focus();
+      printWindow.print();
+    } catch (error) {
+      status.textContent = 'Usa el botón Imprimir / Guardar como PDF de la pestaña del reporte.';
+    }
+  },250);
+  return true;
+}
 g194Download=function(){try{const report=g194Capture();g121Download(g195Filename(report),new Blob([g194HTML(report)],{type:'text/html;charset=utf-8'}));document.getElementById('g194-status').textContent='Reporte preparado con nombre y número del alumno. Ábrelo y pulsa Imprimir / Guardar como PDF.';return true;}catch(error){document.getElementById('g194-status').textContent=error.message;return false;}};
-g131Topics.push({id:'family-print-download',title:'Identificar e imprimir el reporte familiar',intro:'El archivo descargado incluye el número, nombre e identificador del alumno para distinguir reportes.',steps:['Revisa el alumno y el contenido en Reporte para familias.','Descarga el HTML y ábrelo en el navegador.','Pulsa Imprimir / Guardar como PDF y elige el destino en el cuadro de impresión.'],note:'El botón se oculta al imprimir. El nombre del archivo contiene datos del alumno; revisa el destinatario antes de compartirlo.',tags:'familia imprimir PDF descarga nombre archivo',related:['family-selected-report']});
+g131Topics.push({id:'family-print-download',title:'Identificar e imprimir el reporte familiar',intro:'El archivo descargado incluye el número, nombre e identificador del alumno para distinguir reportes.',steps:['Revisa el alumno y el contenido en Reporte para familias.','Pulsa Imprimir / Guardar como PDF junto a la vista previa y elige el destino en el cuadro de impresión.','También puedes descargar el HTML y usar el botón de impresión dentro del archivo.'],note:'El botón se oculta al imprimir. El nombre del archivo contiene datos del alumno; revisa el destinatario antes de compartirlo.',tags:'familia imprimir PDF descarga nombre archivo',related:['family-selected-report']});
 </script><script id="g196-family-contents-module">/* Describe exactly the contents chosen for the family report. */
 function g196Contents(report){const b=report.base,s=report.sections,items=[];if(s.attendance)items.push('Asistencia por fecha: '+studentAttendanceHistorySummary(studentAttendanceHistory(b.group,b.attendance)));if(s.grades)items.push('Calificaciones: '+b.evaluations.length+' trimestres y promedio anual');if(s.activities)items.push('Actividades: '+b.activities.length+'; '+(s.grades?'con notas':'solo estados de entrega'));if(s.participation)items.push('Participaciones: '+b.participations.total+' registradas');if(report.observations.length)items.push('Observaciones seleccionadas: '+report.observations.length);if(report.message)items.push('Comentario adicional para la familia');return items;}
 const g196OriginalBody=g194Body;
@@ -22118,7 +22163,7 @@ function g329DeletionPlan(data,store,id) {
     'g213_roster_expected::','classroom_activity_links::','g142_attendance_filters::'].map(prefix=>prefix+id));
   const recoveryKeys=new Set(removed.recovery_plans.map(row=>'g193_recovery_followups::'+row.recovery_id));
   removed.settings=data.settings.filter(({key})=>directKeys.has(key)||recoveryKeys.has(key)||
-    key.startsWith('g121_report_filters::'+id+'::')||['T1','T2','T3'].some(period=>key===presentationOrderKey('activities',id,period)));
+    key.startsWith('g121_report_filters::'+id+'::')||['T1','T2','T3'].some(period=>key===presentationOrderKey('activities',id,period)||key===secretariatGradeKey(id,period)));
   for (const row of data.settings) {
     const {key,value}=row;
     if (key.startsWith('group_order::')&&Array.isArray(value?.ids)&&value.ids.includes(id)) {
@@ -24262,6 +24307,157 @@ loadAttendanceList = function(...args) {
     }
   }
   if (previousGroupId !== groupId) prefectureRefreshPreview();
+  return result;
+};
+</script>
+<script id="secretariat-grades-module">
+const secretariatEl = name=>document.getElementById('secretariat-grades-'+name);
+const secretariatDrafts = new Map();
+let secretariatSaving = false;
+
+function secretariatGradeKey(groupId,term) {
+  return 'secretariat_grades::'+JSON.stringify([groupId,term]);
+}
+
+function secretariatGradeContext() {
+  const {groupId,trimester:term} = gradebookRenderContext;
+  const group = getActiveCycleGroups().find(item=>item.group_id===groupId);
+  return group && /^T[123]$/.test(term) ? {group,term,key:secretariatGradeKey(groupId,term)} : null;
+}
+
+function secretariatGradeValue(raw) {
+  const value = String(raw).trim();
+  if (value==='') return null;
+  if (!/^(?:[0-9]|10)$/.test(value)) throw Error('Captura una calificación entera de 0 a 10.');
+  return Number(value);
+}
+
+function secretariatGradeChanges(saved, updates, eligibleIds) {
+  const grades = {...saved};
+  for (const [id,update] of updates) {
+    if (!eligibleIds.has(id)) throw Error('Un alumno cambió de grupo o ya no está disponible.');
+    if ((Object.hasOwn(grades,id)?grades[id]:null)!==update.previous) {
+      throw Error('Una nota cambió en otra ventana. Recarga la aplicación para consultar la versión guardada.');
+    }
+    const grade = secretariatGradeValue(update.raw);
+    if (grade===null) delete grades[id];
+    else Object.defineProperty(grades,id,{value:grade,enumerable:true,configurable:true,writable:true});
+  }
+  return grades;
+}
+
+async function secretariatWriteGrades(context,updates) {
+  const db = await openDatabase();
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction(['settings','groups','students'],'readwrite');
+    const settings = tx.objectStore('settings');
+    const groupId = context.group.group_id;
+    const groupRequest = tx.objectStore('groups').get(groupId);
+    const studentsRequest = tx.objectStore('students').getAll();
+    const savedRequest = settings.get(context.key);
+    let remaining=3, result, failure;
+    const ready = ()=>{
+      if (--remaining) return;
+      try {
+        const group=groupRequest.result;
+        if (!group || group.status==='ARCHIVED') throw Error('El grupo ya no está disponible.');
+        const ids = new Set(studentsRequest.result.filter(row=>row.group_id===groupId).map(row=>row.student_id));
+        result=secretariatGradeChanges(savedRequest.result?.value??{},updates,ids);
+        settings.put({key:context.key,value:result});
+      } catch (error) {failure=error;tx.abort();}
+    };
+    for (const request of [groupRequest,studentsRequest,savedRequest]) request.onsuccess=ready;
+    tx.oncomplete=()=>resolve(result);
+    tx.onabort=()=>reject(failure||tx.error||Error('No se pudieron guardar las calificaciones.'));
+  });
+}
+
+function renderSecretariatGrades() {
+  const context=secretariatGradeContext();
+  const body=secretariatEl('rows');
+  body.replaceChildren();
+  const status=secretariatEl('status');
+  status.textContent='';
+  const save=secretariatEl('save');
+  save.disabled=true;
+  const scope=secretariatEl('scope');
+  if (!context) {scope.textContent='Selecciona un grupo y trimestre en el cuaderno.';return;}
+  const {group,term,key}=context;
+  const school=localData.schools.find(item=>item.school_id===group.school_id);
+  scope.textContent=formatGroupLabelWithShift(group,school)+' · Trimestre '+term.slice(1)+' · '+getGroupSchoolYear(group);
+  const stored=localData.settings[key]??{};
+  const draft=secretariatDrafts.get(key)??new Map();
+  const students=localData.students.filter(row=>row.group_id===group.group_id &&
+    (row.status!=='INACTIVE'||Object.hasOwn(stored,row.student_id)||draft.has(row.student_id)))
+    .sort((a,b)=>Number(a.student_number||999)-Number(b.student_number||999)||
+      String(a.full_name||'').localeCompare(String(b.full_name||''),'es-MX'));
+  if (!students.length) scope.append(' · Sin alumnos para mostrar.');
+  for (const student of students) {
+    const id=student.student_id;
+    const previous=Object.hasOwn(stored,id)?stored[id]:null;
+    const row=body.insertRow();
+    row.className='border-b';
+    const grade=getStudentTrimesterEvaluation(id,group.group_id,term,false).average;
+    for (const value of [student.student_number??'—',student.full_name,trimesterGradeDisplay(grade),previous??'—']) {
+      const cell=row.insertCell();
+      cell.className='p-2';
+      cell.textContent=value;
+    }
+    const input=document.createElement('input');
+    input.type='text';
+    input.inputMode='numeric';
+    input.autocomplete='off';
+    input.setAttribute('aria-label','Nota reportada de '+student.full_name);
+    input.className='w-24 rounded-lg border px-2 py-1';
+    input.value=draft.get(id)?.raw??previous??'';
+    input.disabled=secretariatSaving;
+    input.oninput=()=>{
+      const original=draft.has(id)?draft.get(id).previous:previous;
+      if (input.value.trim()===String(original??'')) draft.delete(id);
+      else draft.set(id,{raw:input.value,previous:original});
+      if (draft.size) secretariatDrafts.set(key,draft);
+      else secretariatDrafts.delete(key);
+      save.disabled=secretariatSaving||draft.size===0;
+      status.textContent=draft.size ? 'Cambios pendientes de guardar.' : '';
+    };
+    row.insertCell().append(input);
+  }
+  save.disabled=secretariatSaving||draft.size===0;
+  if (draft.size) status.textContent='Cambios pendientes de guardar.';
+}
+
+async function saveSecretariatGrades() {
+  if (secretariatSaving) return;
+  const context=secretariatGradeContext();
+  const draft=context && secretariatDrafts.get(context.key);
+  if (!draft?.size) return;
+  const status=secretariatEl('status');
+  try {for (const update of draft.values()) secretariatGradeValue(update.raw);}
+  catch (error) {status.textContent=error.message;return;}
+  secretariatSaving=true;
+  renderSecretariatGrades();
+  let message;
+  try {
+    localData.settings[context.key]=await secretariatWriteGrades(context,new Map(draft));
+    secretariatDrafts.delete(context.key);
+    message='Calificaciones reportadas guardadas.';
+  } catch (error) {
+    message=error.message||'No se pudieron guardar las calificaciones.';
+  } finally {
+    secretariatSaving=false;
+    if (secretariatEl('panel').open) {
+      renderSecretariatGrades();
+      if (secretariatGradeContext()?.key===context.key) status.textContent=message;
+    }
+  }
+}
+
+secretariatEl('panel').addEventListener('toggle',()=>{if (secretariatEl('panel').open) renderSecretariatGrades();});
+secretariatEl('save').onclick=saveSecretariatGrades;
+const renderGradebookBeforeSecretariat=renderGradebook;
+renderGradebook=function(...args){
+  const result=renderGradebookBeforeSecretariat(...args);
+  if (secretariatEl('panel').open) renderSecretariatGrades();
   return result;
 };
 </script>
