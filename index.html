@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G462 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G466 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -3165,6 +3165,8 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
                   <i data-lucide="upload" class="w-4 h-4"></i> Revisar respaldo para importar
                   <input type="file" id="backup-file-input" accept=".json,application/json" class="hidden" onchange="handleImportBackupFile(event)">
                 </label>
+                <button type="button" id="backup-compare-btn" class="px-4 py-2 rounded-xl border font-bold text-sm" onclick="document.getElementById('backup-compare-file').click()">Ver diferencias de un respaldo JSON</button>
+                <input type="file" id="backup-compare-file" accept=".json,application/json" class="hidden" onchange="compareLocalWithBackupFile(event)">
               </div>
               <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
                 <strong>Restauración segura:</strong> puedes combinar datos sin sobrescribir IDs existentes o reemplazar toda la base. Antes de reemplazar, la app descarga automáticamente un respaldo de seguridad de los datos actuales.
@@ -3207,10 +3209,12 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
                 <div id="drive-remote-card" class="rounded-2xl border border-[#d9e1da] bg-white p-3 text-xs text-[#44565a]"><strong>Respaldo remoto:</strong> todavía no consultado en este dispositivo.</div>
 
                 <section id="drive-data-comparison" class="rounded-2xl border border-[#d9e1da] bg-white p-3 text-xs text-[#44565a]" hidden>
-                  <p id="drive-data-comparison-status" role="status"></p>
+                  <p id="drive-data-comparison-status" role="status" tabindex="-1"></p>
+                  <button type="button" id="drive-comparison-summary-export" class="mt-2 rounded-lg border px-3 py-2 font-bold" hidden>Descargar resumen en CSV</button>
+                  <button type="button" id="backup-comparison-restore-preview" class="mt-2 rounded-lg border px-3 py-2 font-bold disabled:opacity-50" hidden>Revisar restauración de este JSON</button>
                   <div id="drive-data-comparison-table" class="g124-scroll mt-2" hidden>
                     <table>
-                      <thead><tr><th scope="col">Módulo</th><th scope="col">Solo en este equipo</th><th scope="col">Solo en Drive</th><th scope="col">Mismo registro con datos distintos</th><th scope="col">Detalle</th></tr></thead>
+                      <thead><tr><th scope="col">Módulo</th><th scope="col">Solo en este equipo</th><th scope="col">Solo en el respaldo</th><th scope="col">Mismo registro con datos distintos</th><th scope="col">Detalle</th></tr></thead>
                       <tbody id="drive-data-comparison-rows"></tbody>
                     </table>
                   </div>
@@ -3220,14 +3224,14 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
                       <select id="drive-difference-filter" class="ml-2 rounded-lg border px-2 py-1">
                         <option value="">Todas las diferencias</option>
                         <option value="local">Solo en este equipo</option>
-                        <option value="remote">Solo en Drive</option>
+                        <option value="remote">Solo en el respaldo</option>
                         <option value="changed">Mismo registro con datos distintos</option>
                       </select>
                     </label>
                     <p id="drive-difference-count" role="status"></p>
                     <div class="g124-scroll mt-2">
                       <table>
-                        <thead><tr><th scope="col">Registro</th><th scope="col">Este equipo</th><th scope="col">Drive</th><th scope="col">Comparación</th></tr></thead>
+                        <thead><tr><th scope="col">Registro</th><th scope="col">Este equipo</th><th scope="col">Respaldo</th><th scope="col">Comparación</th></tr></thead>
                         <tbody id="drive-difference-rows"></tbody>
                       </table>
                     </div>
@@ -17999,9 +18003,9 @@ async function toggleHighContrast(enabled) {
       googleDriveBusy=!!busy;
       const comparison=document.getElementById('drive-data-comparison');
       if(busy&&comparison) comparison.hidden=true;
-      ['drive-connect-btn','drive-check-btn','drive-compare-btn','drive-upload-btn','drive-download-btn','drive-disconnect-btn'].forEach(id=>{
+      ['backup-compare-btn','drive-connect-btn','drive-check-btn','drive-compare-btn','drive-upload-btn','drive-download-btn','drive-disconnect-btn'].forEach(id=>{
         const el=document.getElementById(id); if(!el)return;
-        if(id==='drive-connect-btn') el.disabled=googleDriveBusy;
+        if(id==='drive-connect-btn'||id==='backup-compare-btn') el.disabled=googleDriveBusy;
         else el.disabled=googleDriveBusy||!googleDriveAccessToken;
       });
     }
@@ -18624,18 +18628,18 @@ async function reviewDriveDifferences({file,backup,token,store},button){
 }
 
 function driveDifferenceDetail(label,local,remote,kind) {
-  const status=kind==='remote'?'Solo en Drive':kind==='local'?'Solo en este equipo':
+  const status=kind==='remote'?'Solo en el respaldo':kind==='local'?'Solo en este equipo':
     local===remote?'Hay diferencias en otros campos':'Datos distintos';
   return {kind,cells:[label,local,remote,status]};
 }
 
-function downloadDriveDifferenceCSV(label,rows,{backupDate,comparedAt,filterLabel}) {
-  const filename='diferencias_drive_'+normalizeStudentName(label).replace(/[^\p{L}\p{N}]+/gu,'_')+'_'+
+function downloadDriveDifferenceCSV(label,rows,{backupDate,comparedAt,filterLabel,source}) {
+  const filename='diferencias_'+source+'_'+normalizeStudentName(label).replace(/[^\p{L}\p{N}]+/gu,'_')+'_'+
     getLocalDateISO(new Date(comparedAt))+'.csv';
   const data=[
     ['Comparación de respaldo de Mi Control Docente'],['Módulo',label],['Tipo de diferencia',filterLabel],
-    ['Respaldo de Drive',driveFormatDate(backupDate)],['Comparación realizada',driveFormatDate(comparedAt)],
-    ['Diferencias',rows.length],[],['Registro','Este equipo','Drive','Comparación'],...rows
+    ['Origen del respaldo',source==='drive'?'Google Drive':'Archivo JSON'],['Fecha del respaldo',driveFormatDate(backupDate)],
+    ['Comparación realizada',driveFormatDate(comparedAt)],['Diferencias',rows.length],[],['Registro','Este equipo','Respaldo','Comparación'],...rows
   ];
   downloadCSV(filename,data.map(row=>row.map(g140CsvCell)));
 }
@@ -18735,11 +18739,13 @@ function driveAcademicComparisonEntries(data,fallback){
   return {transfers,grades};
 }
 
-function driveAcademicDifferences(snapshot,records) {
+const driveAcademicComparisonModules=[['students','transfers','Traslados de alumnos'],['settings','grades','Calificaciones de Secretaría']];
+
+function driveAcademicDifferences(snapshot,records,includeUnchanged=false) {
   const local=driveAcademicComparisonEntries(snapshot,records);
   const remote=driveAcademicComparisonEntries(records,snapshot);
   const categories=[];
-  for (const [module,store,label] of [['students','transfers','Traslados de alumnos'],['settings','grades','Calificaciones de Secretaría']]) {
+  for (const [module,store,label] of driveAcademicComparisonModules) {
     if (!Object.hasOwn(records,module)) continue;
     const differences=[];
     let onlyLocal=0,onlyRemote=0,changed=0;
@@ -18752,7 +18758,7 @@ function driveAcademicDifferences(snapshot,records) {
       differences.push(driveDifferenceDetail((here||there).label,here?.text??'Sin registro',there?.text??'Sin registro',
         !here?'remote':!there?'local':'changed'));
     }
-    if (differences.length) categories.push({store,label,onlyLocal,onlyRemote,changed,detailRows:differences});
+    if (includeUnchanged || differences.length) categories.push({store,label,onlyLocal,onlyRemote,changed,detailRows:differences});
   }
   return categories;
 }
@@ -18767,7 +18773,7 @@ function driveDataComparison(snapshot,records){
     school_year_archives:'Archivos de ciclos escolares',teacher_journal:'Bitácora docente',
     weekly_reviews:'Revisiones semanales',family_contacts:'Contactos familiares',recovery_plans:'Planes de recuperación'
   };
-  const rows=[];
+  const compared=[];
   const missing=[];
   for(const [store,label] of Object.entries(modules)){
     if(!Object.hasOwn(records,store)){missing.push(label);continue;}
@@ -18778,18 +18784,68 @@ function driveDataComparison(snapshot,records){
       else if(!here) onlyRemote++;
       else changed++;
     }
-    if(differences.length) rows.push({store,label,onlyLocal,onlyRemote,changed,differences});
+    compared.push({store,label,onlyLocal,onlyRemote,changed,differences});
   }
-  rows.push(...driveAcademicDifferences(snapshot,records));
-  return {rows,missing};
+  compared.push(...driveAcademicDifferences(snapshot,records,true));
+  for (const [module,,label] of driveAcademicComparisonModules) if (!Object.hasOwn(records,module)) missing.push(label);
+  const rows=compared.filter(row=>row.onlyLocal || row.onlyRemote || row.changed);
+  return {rows,missing,compared};
 }
 
-async function compareLocalWithDrive(){
-  if(googleDriveBusy) return;
+function downloadDriveComparisonSummary(compared,missing,{backupDate,comparedAt,source}) {
+  const rows=[
+    ['Resumen de comparación de respaldo de Mi Control Docente'],
+    ['Origen del respaldo',source==='drive'?'Google Drive':'Archivo JSON'],['Fecha del respaldo',driveFormatDate(backupDate)],
+    ['Comparación realizada',driveFormatDate(comparedAt)],[],
+    ['Módulo','Solo en este equipo','Solo en el respaldo','Datos distintos','Resultado']
+  ];
+  for (const {label,onlyLocal,onlyRemote,changed} of compared) {
+    rows.push([label,onlyLocal,onlyRemote,changed,onlyLocal||onlyRemote||changed?'Con diferencias':'Coincide']);
+  }
+  for (const label of missing) rows.push([label,'','','','Módulo ausente del respaldo']);
+  downloadCSV('resumen_comparacion_'+source+'_'+getLocalDateISO(new Date(comparedAt))+'.csv',rows.map(row=>row.map(g140CsvCell)));
+}
+
+function compareLocalWithDrive() {
+  return runBackupComparison('drive',async()=>{
+    ensureGoogleDriveToken();
+    const token=googleDriveAccessToken;
+    const file=await findDriveBackupFile();
+    if (!file) throw Error('Esta cuenta todavía no tiene un respaldo de Mi Control Docente.');
+    const backup=await readDriveBackupFile(file);
+    return {backup,backupDate:file.modifiedTime,drive:{file,token}};
+  });
+}
+
+function compareLocalWithBackupFile(event) {
+  const input=event.target;
+  const file=input.files[0];
+  input.value='';
+  if (!file) return;
+  return runBackupComparison('json',async()=>{
+    if (file.size>50*1024*1024) throw Error('El respaldo supera el límite de 50 MB.');
+    let backup;
+    try {backup=JSON.parse((await file.text()).replace(/^\uFEFF/,''));}
+    catch {throw Error('No se pudo leer el archivo JSON.');}
+    const validation=validateBackupObject(backup);
+    if (!validation.ok) throw Error(validation.message);
+    return {backup,backupDate:backup.created_at};
+  });
+}
+
+async function runBackupComparison(source,readBackup) {
+  if (googleDriveBusy) return;
   const panel=document.getElementById('drive-data-comparison');
   const status=document.getElementById('drive-data-comparison-status');
   const table=document.getElementById('drive-data-comparison-table');
   const body=document.getElementById('drive-data-comparison-rows');
+  const exporter=document.getElementById('drive-comparison-summary-export');
+  const restorePreview=document.getElementById('backup-comparison-restore-preview');
+  exporter.hidden=true;
+  exporter.onclick=null;
+  restorePreview.hidden=true;
+  restorePreview.onclick=null;
+  restorePreview.disabled=false;
   driveSetBusy(true);
   panel.hidden=false;
   table.hidden=true;
@@ -18800,23 +18856,19 @@ async function compareLocalWithDrive(){
   document.getElementById('drive-difference-filter').onchange=null;
   document.getElementById('drive-difference-review').onclick=null;
   body.replaceChildren();
-  status.textContent='Comparando los datos guardados de este equipo con el respaldo en Drive…';
-  try{
-    ensureGoogleDriveToken();
-    const token=googleDriveAccessToken;
-    const file=await findDriveBackupFile();
-    if(!file){
-      status.textContent='Esta cuenta todavía no tiene un respaldo de Mi Control Docente.';
-      return;
-    }
-    const backup=await readDriveBackupFile(file);
+  const sourceLabel=source==='drive'?'Google Drive':'Archivo JSON';
+  status.textContent='Comparando los datos guardados de este equipo con el respaldo…';
+  if (source==='json') status.focus();
+  try {
+    const {backup,backupDate,drive}=await readBackup();
     const snapshot=await g124Snapshot();
-    if(token!==googleDriveAccessToken) throw Error('La cuenta o sesión cambió. Vuelve a comparar.');
-    const {rows,missing}=driveDataComparison(snapshot,backup.records);
-    const comparison={backupDate:file.modifiedTime,comparedAt:new Date().toISOString()};
-    status.textContent='Respaldo del '+driveFormatDate(file.modifiedTime)+'. '+
+    const isCurrent=()=>!drive||drive.token===googleDriveAccessToken;
+    if (!isCurrent()) throw Error('La cuenta o sesión cambió. Vuelve a comparar.');
+    const {rows,missing,compared}=driveDataComparison(snapshot,backup.records);
+    const comparison={source,backupDate,comparedAt:new Date().toISOString()};
+    status.textContent=sourceLabel+' · Respaldo del '+driveFormatDate(backupDate)+'. '+
       (rows.length?'El respaldo y los datos guardados de este equipo tienen diferencias.':
-        'Los registros de los módulos comparados coinciden.')+
+        compared.length?'Los registros de los módulos comparados coinciden.':'El respaldo carece de módulos comparables.')+
       (missing.length?' Módulos ausentes del respaldo: '+missing.join(', ')+'.':'');
     for(const {store,label,onlyLocal,onlyRemote,changed,differences,detailRows} of rows){
       const row=document.createElement('tr');
@@ -18834,7 +18886,8 @@ async function compareLocalWithDrive(){
         button.textContent='Ver detalle';
         button.setAttribute('aria-label','Ver diferencias de '+label.toLocaleLowerCase('es'));
         button.onclick=()=>{
-          const review=['attendance','activity_results'].includes(store)?{file,backup,token,store}:null;
+          if (panel.hidden || !isCurrent()) return;
+          const review=drive&&['attendance','activity_results'].includes(store)?{...drive,backup,store}:null;
           openDriveDifferenceDetails(label,detailRows||driveDifferenceRows(store,differences,snapshot,backup.records),review,comparison);
         };
         details.append(button);
@@ -18843,11 +18896,31 @@ async function compareLocalWithDrive(){
       body.append(row);
     }
     table.hidden=!rows.length;
+    exporter.onclick=()=>{
+      if (!panel.hidden && isCurrent()) downloadDriveComparisonSummary(compared,missing,comparison);
+    };
+    exporter.hidden=false;
+    if (source==='json') {
+      const openPreview=async()=>{
+        if (panel.hidden || googleDriveBusy || g124RestoreBusy || restorePreview.disabled || restorePreview.onclick!==openPreview) return;
+        restorePreview.disabled=true;
+        try {
+          pendingRestoreJSON=backup;
+          await showRestoreConfirmationModal(backup);
+        } catch (error) {
+          showToast('No se pudo abrir la vista previa: '+(error.message||'vuelve a intentarlo.'));
+        } finally {
+          if (restorePreview.onclick===openPreview) restorePreview.disabled=false;
+        }
+      };
+      restorePreview.onclick=openPreview;
+      restorePreview.hidden=false;
+    }
   }catch(error){
     status.textContent='No se pudo completar la comparación: '+error.message;
   }finally{
     driveSetBusy(false);
-    renderGoogleDriveStatus();
+    if (source==='drive') renderGoogleDriveStatus();
   }
 }
 
@@ -20073,7 +20146,59 @@ function g124PreviewHTML(parsed,current){const counts=g124AulaCounts(parsed.reco
 const g124OldShowRestore=showRestoreConfirmationModal;
 showRestoreConfirmationModal=async function(parsed){const serial=++g124PreviewSerial;g124OldShowRestore(parsed);const button=document.querySelector('#modal-confirm-restore button[onclick="confirmExecuteRestore()"]');if(button)button.disabled=true;const box=document.createElement('div');box.id='g124-preflight';box.innerHTML='<p>Comprobando los datos guardados…</p>';document.getElementById('restore-summary-box').appendChild(box);try{const snapshot=await g124Snapshot();if(serial!==g124PreviewSerial)return;box.innerHTML=g124PreviewHTML(parsed,snapshot);if(button)button.disabled=false;}catch(e){box.textContent=e.message;}};
 exportBackupJSON=async function(){try{const snapshot=await g124Snapshot(),backup=g124Backup(snapshot),validation=validateBackupObject(backup);if(!validation.ok)throw Error(validation.message);downloadBackupObject(backup,'respaldo_docente_G305');const at=new Date().toISOString();await dbPut('settings',{key:'last_backup_at',value:at});localData.settings.last_backup_at=at;renderBackupStatus();showToast('Respaldo generado desde los datos guardados y verificado.');}catch(e){showToast('No se pudo generar el respaldo: '+e.message);}};
-confirmExecuteRestore=async function(){if(g124RestoreBusy||!pendingRestoreJSON)return;const source=pendingRestoreJSON,context=driveRestoreReviews.get(source),reviewed=g186Review?.driveSignature,parsed=structuredClone(source),mode=document.querySelector('input[name="restore-mode"]:checked')?.value||'merge',button=document.querySelector('#modal-confirm-restore button[onclick="confirmExecuteRestore()"]');g124RestoreBusy=true;if(button)button.disabled=true;try{const snapshot=await g124Snapshot();if(context&&googleDriveAccountEmail!==context.email)throw Error('Vuelve a conectar la misma cuenta de Drive y abre el respaldo para revisarlo de nuevo.');if(context&&reviewed!==g124StateSignature(snapshot)){await g186Refresh();throw Error('Los datos locales cambiaron. Revisa la comparación actualizada antes de restaurar.');}const prepared=driveRestoreData(parsed,snapshot,mode,context),plan=g124RestorePlan(prepared,snapshot,mode);if(mode==='replace'&&!confirm('¿Reemplazar todos los datos locales con este archivo? Se preparará antes una copia de los datos actuales.'))return;const safetyCopy=g124Backup(snapshot);let result;if(context){result=await restoreDriveWithLocalCopy(safetyCopy,prepared,mode,snapshot,plan.next);}else{downloadBackupObject(safetyCopy,'respaldo_antes_restaurar_G305');result=await g124Restore(prepared,mode,snapshot);}pendingRestoreJSON=null;closeModal('modal-confirm-restore');showToast('Restauración verificada: '+result.totals.added+' registros incorporados; '+result.totals.kept+' conservados.');setTimeout(()=>location.reload(),700);}catch(e){showToast('No se completó la restauración: '+e.message);const box=document.getElementById('g124-preflight');if(box){const p=document.createElement('p');p.textContent=e.message;box.prepend(p);}}finally{g124RestoreBusy=false;if(button)button.disabled=false;}};
+confirmExecuteRestore=async function(){
+  if (g124RestoreBusy || !pendingRestoreJSON) return;
+  const source=pendingRestoreJSON;
+  const review=g186Review;
+  const mode=g186Mode();
+  const modal=document.getElementById('modal-confirm-restore');
+  const button=modal?.querySelector('button[onclick="confirmExecuteRestore()"]');
+  const isOpen=()=>modal?.classList.contains('is-open') && pendingRestoreJSON===source;
+  const isCurrent=()=>isOpen() && g186Review===review && g186Mode()===mode;
+  if (!review || !isCurrent()) return;
+  const context=driveRestoreReviews.get(source);
+  g124RestoreBusy=true;
+  if (button) button.disabled=true;
+  try {
+    const snapshot=await g124Snapshot();
+    if (!isCurrent()) return;
+    if (context && googleDriveAccountEmail!==context.email) {
+      throw Error('Vuelve a conectar la misma cuenta de Drive y abre el respaldo para revisarlo de nuevo.');
+    }
+    if (review.stateSignature!==g124StateSignature(snapshot)) {
+      if (await g186Refresh()) throw Error('Los datos locales cambiaron. Revisa la comparación actualizada antes de restaurar.');
+      return;
+    }
+    const prepared=driveRestoreData(structuredClone(source),snapshot,mode,context);
+    const plan=g124RestorePlan(prepared,snapshot,mode);
+    if (mode==='replace' && !confirm('¿Reemplazar todos los datos locales con este archivo? Se preparará antes una copia de los datos actuales.')) return;
+    const safetyCopy=g124Backup(snapshot);
+    let result;
+    if (context) {
+      result=await restoreDriveWithLocalCopy(safetyCopy,prepared,mode,snapshot,plan.next);
+    } else {
+      downloadBackupObject(safetyCopy,'respaldo_antes_restaurar_G305');
+      result=await g124Restore(prepared,mode,snapshot);
+    }
+    pendingRestoreJSON=null;
+    closeModal('modal-confirm-restore');
+    showToast('Restauración verificada: '+result.totals.added+' registros incorporados; '+result.totals.kept+' conservados.');
+    setTimeout(()=>location.reload(),700);
+  } catch (error) {
+    showToast('No se completó la restauración: '+error.message);
+    const box=document.getElementById('g124-preflight');
+    if (box && isOpen()) {
+      const message=document.createElement('p');
+      message.textContent=error.message;
+      box.prepend(message);
+    }
+  } finally {
+    g124RestoreBusy=false;
+    if (button && isOpen()) {
+      button.disabled=g186Review?.parsed!==source || g186Review.mode!==g186Mode();
+    }
+  }
+};
 async function g124CheckLocal(){const host=document.getElementById('g124-local-result');host.textContent='Leyendo los registros guardados…';try{const snapshot=await g124Snapshot(),backup=g124Backup(snapshot),validation=validateBackupObject(backup),counts=g124AulaCounts(backup.records.settings);host.innerHTML='<p><strong>'+escapeHTML(validation.ok?'Estructura e identificadores comprobados.':validation.message)+'</strong></p><p>'+snapshot.students.length+' alumnos · '+snapshot.attendance.length+' asistencias · '+snapshot.activity_results.length+' resultados de actividades · '+counts.participations+' participaciones vigentes · '+counts.plans+' planos.</p><p>La comprobación lee IndexedDB y no modifica ni corrige los registros. Las participaciones anuladas se conservan en el historial.</p>'; }catch(e){host.textContent='No se pudo completar la comprobación: '+e.message;}}
 {const style=document.createElement('style');style.textContent='#g124-local-check{padding:16px;border:1px solid #c6d8cc;border-radius:14px;background:#f7faf7}#g124-local-check button{padding:9px 12px;border:1px solid #145b4b;border-radius:9px;color:#145b4b;background:white;font-weight:700}#g124-local-result,#g124-preflight{font-size:12px;line-height:1.6}#g124-preflight{border-top:1px solid #c6d8cc;padding-top:12px;margin-top:12px}.g124-scroll{overflow:auto}.g124-scroll table{width:100%;border-collapse:collapse}.g124-scroll th,.g124-scroll td{padding:6px;border-bottom:1px solid #ccc;text-align:left}#modal-confirm-restore>div{max-width:850px!important;max-height:92vh;overflow:auto}#modal-confirm-restore button:disabled{opacity:.5}';document.head.appendChild(style);}
 </script><div id="modal-g125-academic" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="g125-title"><div class="g117-modal-box">
@@ -22385,7 +22510,7 @@ function mountSelectiveRestore(host,parsed,serial){
   else host.append(section);
 }
 
-async function g186Refresh(){const serial=++g186Serial,parsed=pendingRestoreJSON,button=document.querySelector('#modal-confirm-restore button[onclick="confirmExecuteRestore()"]'),host=document.getElementById('g124-preflight');g186Review=null;if(button)button.disabled=true;if(!host||!parsed)return false;host.textContent='Calculando la vista previa del modo seleccionado.';try{const snapshot=await g124Snapshot();if(serial!==g186Serial||pendingRestoreJSON!==parsed)return false;const context=driveRestoreReviews.get(parsed),model=g186Inspect(driveRestoreData(parsed,snapshot,g186Mode(),context),snapshot),replaceRadio=document.querySelector('input[name="restore-mode"][value="replace"]'),mergeRadio=document.querySelector('input[name="restore-mode"][value="merge"]');if(replaceRadio){replaceRadio.disabled=!model.replaceAvailable;if(replaceRadio.checked&&!model.replaceAvailable){replaceRadio.checked=false;if(mergeRadio)mergeRadio.checked=true;}}const mode=g186Mode();host.innerHTML=g186Body(model,mode);mountSelectiveRestore(host,parsed,serial);if(context)host.prepend(renderDriveRestoreComparison(parsed,snapshot,model,context));g186Review={parsed,mode,driveSignature:context?g124StateSignature(snapshot):null};if(button)button.disabled=false;return true;}catch(error){if(serial===g186Serial&&pendingRestoreJSON===parsed)host.textContent='No se pudo preparar la restauración: '+error.message;return false;}}
+async function g186Refresh(){const serial=++g186Serial,parsed=pendingRestoreJSON,button=document.querySelector('#modal-confirm-restore button[onclick="confirmExecuteRestore()"]'),host=document.getElementById('g124-preflight');g186Review=null;if(button)button.disabled=true;if(!host||!parsed)return false;host.textContent='Calculando la vista previa del modo seleccionado.';try{const snapshot=await g124Snapshot();if(serial!==g186Serial||pendingRestoreJSON!==parsed)return false;const context=driveRestoreReviews.get(parsed),model=g186Inspect(driveRestoreData(parsed,snapshot,g186Mode(),context),snapshot),replaceRadio=document.querySelector('input[name="restore-mode"][value="replace"]'),mergeRadio=document.querySelector('input[name="restore-mode"][value="merge"]');if(replaceRadio){replaceRadio.disabled=!model.replaceAvailable;if(replaceRadio.checked&&!model.replaceAvailable){replaceRadio.checked=false;if(mergeRadio)mergeRadio.checked=true;}}const mode=g186Mode();host.innerHTML=g186Body(model,mode);mountSelectiveRestore(host,parsed,serial);if(context)host.prepend(renderDriveRestoreComparison(parsed,snapshot,model,context));g186Review={parsed,mode,stateSignature:g124StateSignature(snapshot)};if(button)button.disabled=false;return true;}catch(error){if(serial===g186Serial&&pendingRestoreJSON===parsed)host.textContent='No se pudo preparar la restauración: '+error.message;return false;}}
 showRestoreConfirmationModal=async function(parsed){g124PreviewSerial++;g186Serial++;g186Review=null;g124OldShowRestore(parsed);const box=document.createElement('div');box.id='g124-preflight';document.getElementById('restore-summary-box').appendChild(box);for(const radio of document.querySelectorAll('input[name="restore-mode"]'))radio.onchange=()=>g186Refresh();return g186Refresh();};
 const g186OriginalRestore=confirmExecuteRestore;confirmExecuteRestore=async function(){const host=document.getElementById('g124-preflight');if(g134Saving||g134Pending()||g184Busy||g126InstrumentBusy||g126EvalBusy||(typeof g116Busy!=='undefined'&&g116Busy)||(typeof tempInstrumentEvaluationState!=='undefined'&&tempInstrumentEvaluationState.size>0)){if(host)host.textContent='Termina los guardados y guarda o descarta los borradores del cuaderno o de los instrumentos antes de restaurar.';return false;}if(!g186Review||g186Review.parsed!==pendingRestoreJSON||g186Review.mode!==g186Mode()){if(host)host.textContent='Espera a que termine la revisión del archivo y del modo elegido antes de continuar.';return false;}return g186OriginalRestore();};
 g131Topics.push({id:'backup-mode-preview',title:'Revisar un respaldo antes de restaurar',intro:'La vista previa cambia al elegir Combinar o Reemplazar y muestra el total previsto por módulo.',steps:['Selecciona un respaldo y revisa origen, ciclo y fecha. La aplicación lee los datos actuales para preparar la comparación.','Elige Combinar para conservar coincidencias locales, o Reemplazar para usar el contenido completo del archivo. Un respaldo parcial solo permite combinar.','Revisa los totales, las diferencias y la biblioteca de plantillas. Termina los guardados y resuelve los borradores antes de continuar. Comprueba en Descargas la copia de seguridad preparada antes de restaurar.'],note:'La vista previa no modifica datos. Combinar no une por dentro historiales ni bibliotecas que ya tengan la misma clave. Reemplazar usa los registros del archivo y puede retirar los locales ausentes.',tags:'respaldo restaurar combinar reemplazar vista previa módulos plantilla seguridad',related:['backup','backup-reminder','persistence-check','instrument-template-library']});
