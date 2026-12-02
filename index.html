@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G449 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G462 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -986,12 +986,22 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
           </div>
           <details id="group-transfer-register" class="mb-5 rounded-2xl border border-[#d9e1da] bg-white p-4" ontoggle="if (this.open) renderGroupTransferRegister()">
             <summary class="cursor-pointer font-bold">Bitácora de traslados</summary>
-            <div class="mt-4 flex flex-wrap items-end gap-3">
+            <form id="group-transfer-filters" class="mt-4 flex flex-wrap items-end gap-3" onsubmit="event.preventDefault()">
               <label class="block text-sm font-semibold">Alumno
                 <input id="group-transfer-search" type="search" class="mt-1 block w-full rounded-xl border p-2" oninput="renderGroupTransferRegister()">
               </label>
               <label class="block text-sm font-semibold">Motivo del traslado
                 <input id="group-transfer-reason-search" type="search" class="mt-1 block w-full rounded-xl border p-2" oninput="renderGroupTransferRegister()">
+              </label>
+              <label class="block min-w-0 max-w-full text-sm font-semibold">Escuela de origen o destino
+                <select id="group-transfer-school" class="mt-1 block w-full rounded-xl border p-2" onchange="renderGroupTransferRegister()"></select>
+              </label>
+              <label class="block min-w-0 max-w-full text-sm font-semibold">Tipo de traslado
+                <select id="group-transfer-scope" class="mt-1 block w-full rounded-xl border p-2" onchange="renderGroupTransferRegister()">
+                  <option value="">Todos los traslados</option>
+                  <option value="same">Dentro de la misma escuela</option>
+                  <option value="between">Entre escuelas distintas</option>
+                </select>
               </label>
               <label class="block min-w-0 max-w-full text-sm font-semibold">Grupo de origen o destino
                 <select id="group-transfer-filter" class="mt-1 block w-full rounded-xl border p-2" onchange="renderGroupTransferRegister()"></select>
@@ -1015,13 +1025,45 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               <label class="block text-sm font-semibold">Hasta
                 <input id="group-transfer-end" type="date" class="mt-1 block w-full rounded-xl border p-2" oninput="renderGroupTransferRegister()" aria-describedby="group-transfer-status">
               </label>
+              <label class="block min-w-0 max-w-full text-sm font-semibold">Ordenar por
+                <select id="group-transfer-order" class="mt-1 block w-full rounded-xl border p-2" onchange="renderGroupTransferRegister()">
+                  <option value="recorded-desc">Registro · más reciente primero</option>
+                  <option value="recorded-asc">Registro · más antiguo primero</option>
+                  <option value="effective-desc">Fecha efectiva · más reciente primero</option>
+                  <option value="effective-asc">Fecha efectiva · más antigua primero</option>
+                </select>
+              </label>
+              <button type="button" class="rounded-xl border px-4 py-2 text-sm font-bold" onclick="resetGroupTransferFilters()">Limpiar filtros</button>
               <button id="group-transfer-export" type="button" class="rounded-xl border px-4 py-2 text-sm font-bold disabled:opacity-40" onclick="exportGroupTransferRegister()">Descargar CSV</button>
               <button id="group-transfer-print" type="button" class="rounded-xl border px-4 py-2 text-sm font-bold disabled:opacity-40" onclick="printGroupTransferRegister()" disabled>Imprimir / Guardar PDF</button>
-            </div>
+            </form>
             <p id="group-transfer-status" class="mt-3 text-sm" role="status"></p>
             <div id="group-transfer-summary" class="mt-2 rounded-xl border border-[#d9e1da] p-3 text-sm" hidden></div>
-            <div id="group-transfer-results" class="mt-2" onclick="openTransferStudentProfile(event)"></div>
+            <div id="group-transfer-results" class="mt-2" onclick="handleGroupTransferClick(event)"></div>
           </details>
+          <dialog id="transfer-correction-dialog" class="w-[calc(100%_-_2rem)] max-w-lg max-h-[90vh] overflow-auto rounded-2xl border bg-white p-5 backdrop:bg-black/40" aria-labelledby="transfer-correction-title" oncancel="if (transferCorrectionSaving) event.preventDefault()">
+            <form onsubmit="saveTransferCorrection(event)">
+              <h3 id="transfer-correction-title" class="text-lg font-bold">Corregir traslado</h3>
+              <p id="transfer-correction-context" class="mt-1 text-sm"></p>
+              <fieldset id="transfer-correction-fields" class="mt-3 space-y-3">
+                <label class="block text-sm font-semibold">Fecha efectiva
+                  <input type="date" id="transfer-correction-date" class="mt-1 block w-full rounded-lg border p-2" autofocus>
+                </label>
+                <label class="block text-sm font-semibold">Motivo del traslado
+                  <input type="text" id="transfer-correction-reason" maxlength="120" class="mt-1 block w-full rounded-lg border p-2">
+                </label>
+              </fieldset>
+              <details id="transfer-correction-history" class="mt-3 max-h-40 overflow-auto rounded-lg border p-2 text-sm" hidden>
+                <summary class="cursor-pointer font-semibold">Correcciones anteriores</summary>
+                <ul id="transfer-correction-history-rows" class="mt-2 space-y-2"></ul>
+              </details>
+              <p id="transfer-correction-status" class="mt-2 text-sm" role="status"></p>
+              <div class="mt-3 flex flex-wrap justify-end gap-2">
+                <button type="button" id="transfer-correction-cancel" class="rounded-lg border px-3 py-2" onclick="transferCorrectionEl('dialog').close()">Cancelar</button>
+                <button type="submit" id="transfer-correction-save" class="rounded-lg bg-[#145b4b] px-3 py-2 font-bold text-white">Guardar corrección</button>
+              </div>
+            </form>
+          </dialog>
           <div id="all-group-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
             <!-- Dynamically populated -->
           </div>
@@ -1485,6 +1527,12 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
     <button type="button" id="classroom-grade-permissions" hidden class="rounded-lg border px-3 py-2 text-sm font-bold">Volver a solicitar permisos</button>
     <button type="button" id="classroom-grade-bulk" aria-controls="classroom-bulk-panel" class="rounded-lg border px-3 py-2 text-sm font-bold">Ir a calificación masiva local</button>
   </div>
+  <details class="my-3 rounded-xl border p-3">
+    <summary class="cursor-pointer font-bold">Diagnóstico de Classroom</summary>
+    <p class="my-2 text-sm">Selecciona el grupo y trimestre del cuaderno. Tras conectar tu cuenta, puedes revisar el selector de cursos y comprobar qué actividades se pueden importar.</p>
+    <button type="button" id="classroom-sync-diagnose" class="rounded-lg border px-3 py-2 text-sm font-bold disabled:opacity-40">Comprobar sincronización</button>
+    <p id="classroom-sync-diagnosis" class="mt-2 whitespace-pre-line text-sm" role="status"></p>
+  </details>
   <div id="classroom-grade-source" hidden>
     <div class="grid sm:grid-cols-2 gap-2">
       <label class="text-sm sm:col-span-2">Buscar clase por nombre, sección, aula o ID
@@ -1502,7 +1550,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
   <button type="button" id="classroom-sync-load-activities" class="mt-2 rounded-lg border border-[#145b4b] px-3 py-2 text-sm font-bold text-[#145b4b]">Leer solo actividades</button>
   <p id="classroom-sync-reading-note" class="my-2 text-sm text-[#526267]" hidden></p>
   <div id="classroom-sync-controls" hidden class="my-2">
-    <p class="mb-2 text-sm">Marca las actividades que quieres incluir y elige la acción para cada una.</p>
+    <p id="classroom-sync-checklist-help" class="mb-2 text-sm">Marca las actividades que quieres incluir y elige la acción para cada una.</p>
     <div id="classroom-sync-tasks" class="max-h-64 overflow-auto"></div>
     <label class="my-2 block text-sm"><input id="classroom-sync-overwrite" type="checkbox"> Actualizar también las notas que ya existen en el cuaderno</label>
     <button type="button" id="classroom-sync-preview" class="rounded-lg border px-3 py-2 text-sm font-bold">Revisar sincronización</button>
@@ -2667,7 +2715,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
             <div id="report-student-section" class="hidden space-y-5">
               <div class="grid sm:grid-cols-2 gap-4">
                 <div class="p-4 rounded-2xl border border-[#d9e1da]"><p class="text-xs font-bold text-[#66767a] uppercase">Alumno</p><p class="font-bold text-lg" id="report-student-name">—</p><p class="text-xs text-[#66767a]" id="report-student-meta"></p></div>
-                <div class="p-4 rounded-2xl border border-[#d9e1da]"><p class="text-xs font-bold text-[#66767a] uppercase">Asistencia acumulada</p><p class="font-bold text-lg" id="report-student-attendance">—</p><p class="text-xs text-[#66767a]" id="report-student-attendance-detail"></p></div>
+                <div class="p-4 rounded-2xl border border-[#d9e1da]"><p class="text-xs font-bold text-[#66767a] uppercase">Asistencia acumulada en el grupo</p><p class="font-bold text-lg" id="report-student-attendance">—</p><p class="text-xs text-[#66767a]" id="report-student-attendance-detail"></p></div>
               </div>
               <section class="p-4 rounded-2xl border border-[#d9e1da]" aria-labelledby="report-student-participation-title">
                 <h3 id="report-student-participation-title" class="font-bold text-lg">Participaciones del alumno</h3>
@@ -3168,6 +3216,14 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
                   </div>
                   <section id="drive-difference-detail" class="mt-3" hidden>
                     <h5 id="drive-difference-title" class="font-bold" tabindex="-1"></h5>
+                    <label class="my-2 block text-sm font-semibold">Tipo de diferencia
+                      <select id="drive-difference-filter" class="ml-2 rounded-lg border px-2 py-1">
+                        <option value="">Todas las diferencias</option>
+                        <option value="local">Solo en este equipo</option>
+                        <option value="remote">Solo en Drive</option>
+                        <option value="changed">Mismo registro con datos distintos</option>
+                      </select>
+                    </label>
                     <p id="drive-difference-count" role="status"></p>
                     <div class="g124-scroll mt-2">
                       <table>
@@ -3177,9 +3233,10 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
                     </div>
                     <button type="button" id="drive-difference-review" class="mt-2 rounded-lg border px-3 py-2 font-bold text-blue-800" hidden></button>
                     <p id="drive-difference-review-status" role="status"></p>
+                    <button type="button" id="drive-difference-export" class="mt-2 rounded-lg border px-3 py-2 font-bold" hidden>Descargar diferencias en CSV</button>
                     <button type="button" id="drive-difference-more" class="mt-2 rounded-lg border px-3 py-2 font-bold" hidden>Mostrar 50 más</button>
                   </section>
-                  <p class="mt-2">La comparación usa los datos guardados. Se excluyen los borradores y la configuración.</p>
+                  <p class="mt-2">La comparación utiliza los datos guardados de cada módulo que se muestra, incluidas las calificaciones de Secretaría.</p>
                 </section>
                 <p id="drive-recovery-status" role="status" class="text-xs text-[#44565a]">Al restaurar desde Drive se guarda una copia de seguridad en este navegador.</p>
                 <button type="button" id="drive-recovery-download" class="px-4 py-2 rounded-xl border border-[#c7d3c8] text-sm font-bold" onclick="downloadDriveRecoveryCopy()" hidden>Descargar copia anterior a la restauración</button>
@@ -7939,6 +7996,8 @@ function renderStudentManageList() {
           reason,
           from_group_id:current.group_id,
           to_group_id:targetGroupId,
+          from_school_id:sourceGroup?.school_id||current.school_id||'',
+          to_school_id:targetGroup.school_id||'',
           from_group:sourceGroup?studentMoveGroupLabel(sourceGroup):'Grupo de origen sin ficha',
           to_group:studentMoveGroupLabel(targetGroup),
           from_number:current.student_number??null,
@@ -13703,15 +13762,16 @@ function renderSchedule() {
       return studentTransfers(student).reverse().map(studentTransferCells);
     }
 
-    function studentTransferTable(columns,rows,profileIds=[]) {
-      const headers=columns.map(label=>'<th class="p-2" scope="col">'+escapeHTML(label)+'</th>').join('');
+    function studentTransferTable(columns,rows,profileIds=[],editable=false) {
+      const headers=(editable?[...columns,'Acciones']:columns).map(label=>'<th class="p-2" scope="col">'+escapeHTML(label)+'</th>').join('');
       const body=rows.map((row,index)=>'<tr class="border-t">'+row.map((value,column)=>{
         const label=escapeHTML(String(value));
         const studentId=column===0?profileIds[index]:null;
         const content=studentId?'<button type="button" class="font-semibold underline" data-transfer-student-id="'+
           escapeHTML(studentId)+'" aria-label="Ver perfil de '+label+'">'+label+'</button>':label;
         return '<td class="p-2">'+content+'</td>';
-      }).join('')+'</tr>').join('');
+      }).join('')+(editable?'<td class="p-2"><button type="button" class="rounded-lg border px-2 py-1" data-transfer-edit="'+index+'" aria-label="Corregir traslado de '+
+        escapeHTML(String(row[0]))+'">Corregir</button></td>':'')+'</tr>').join('');
       return '<div class="mt-2 overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr>'+headers+
         '</tr></thead><tbody>'+body+'</tbody></table></div>';
     }
@@ -13725,10 +13785,17 @@ function renderSchedule() {
     const groupTransferColumns=['Alumno',...studentTransferColumns];
 
     function groupTransferRegisterData() {
-      const entries=localData.students.flatMap(student=>studentTransfers(student).map(transfer=>({
-        transfer, studentId:student.student_id, groupId:student.group_id,
-        name:student.full_name||'Alumno', date:Date.parse(transfer.recorded_at)
-      }))).sort((a,b)=>(b.date||0)-(a.date||0) || a.name.localeCompare(b.name,'es-MX'));
+      const groupSchools=new Map(localData.groups.map(group=>[group.group_id,group.school_id]));
+      const entries=localData.students.flatMap(student=>{
+        const transfers=Array.isArray(student.group_transfers)?student.group_transfers:[];
+        return transfers.flatMap((transfer,transferIndex)=>transfer && typeof transfer==='object'?[{
+          transfer, transferIndex, studentId:student.student_id, groupId:student.group_id,
+          fromSchoolId:transfer.from_school_id||groupSchools.get(transfer.from_group_id),
+          toSchoolId:transfer.to_school_id||groupSchools.get(transfer.to_group_id),
+          name:student.full_name||'Alumno', date:Date.parse(transfer.recorded_at)
+        }]:[]);
+      }).sort((a,b)=>(Number.isFinite(b.date)?b.date:-Infinity)-(Number.isFinite(a.date)?a.date:-Infinity) ||
+        a.name.localeCompare(b.name,'es-MX'));
       const labels=new Map();
       for (const {transfer} of entries) {
         for (const [id,label] of [[transfer.from_group_id,transfer.from_group],[transfer.to_group_id,transfer.to_group]]) {
@@ -13747,7 +13814,10 @@ function renderSchedule() {
       const reasonQuery=document.getElementById('group-transfer-reason-search').value.trim();
       const groupId=document.getElementById('group-transfer-filter').value;
       return {start,end,query,reasonQuery,groupId,
+        schoolId:document.getElementById('group-transfer-school').value,
+        scope:document.getElementById('group-transfer-scope').value,
         byEffectiveDate:document.getElementById('group-transfer-date-type').value==='effective',
+        order:document.getElementById('group-transfer-order').value,
         direction:groupId?document.getElementById('group-transfer-direction').value:'both',
         tokens:normalizeStudentName(query).split(/\s+/).filter(Boolean),
         reasonTokens:normalizeStudentName(reasonQuery).split(/\s+/).filter(Boolean),
@@ -13755,9 +13825,15 @@ function renderSchedule() {
       };
     }
 
-    function filteredGroupTransferEntries(entries,{tokens,reasonTokens,groupId,start,end,invalid,byEffectiveDate,direction}) {
+    function filteredGroupTransferEntries(entries,{tokens,reasonTokens,groupId,schoolId,scope,start,end,invalid,byEffectiveDate,direction}) {
       if (invalid) return [];
-      return entries.filter(({name,transfer,date})=>{
+      return entries.filter(({name,transfer,date,fromSchoolId,toSchoolId})=>{
+        if (schoolId && fromSchoolId!==schoolId && toSchoolId!==schoolId) return false;
+        if (scope) {
+          if (!fromSchoolId || !toSchoolId) return false;
+          const type=fromSchoolId===toSchoolId?'same':'between';
+          if (type!==scope) return false;
+        }
         if (groupId) {
           const matchesOrigin=direction!=='incoming' && transfer.from_group_id===groupId;
           const matchesDestination=direction!=='outgoing' && transfer.to_group_id===groupId;
@@ -13773,6 +13849,21 @@ function renderSchedule() {
         const day=byEffectiveDate?transfer.effective_date:(Number.isFinite(date)?getLocalDateISO(new Date(date)):'');
         return isStudentTransferDate(day) && (!start || day>=start) && (!end || day<=end);
       });
+    }
+
+    function orderedGroupTransferEntries(entries,filters) {
+      const matches=filteredGroupTransferEntries(entries,filters);
+      if (filters.order==='recorded-desc') return matches;
+      const effective=filters.order.startsWith('effective-');
+      const direction=filters.order.endsWith('-asc')?1:-1;
+      const date=entry=>effective
+        ? (isStudentTransferDate(entry.transfer.effective_date)?Date.parse(entry.transfer.effective_date):NaN)
+        : entry.date;
+      return matches.map(entry=>({entry,date:date(entry)})).sort((a,b)=>{
+        const aKey=Number.isFinite(a.date)?a.date*direction:Infinity;
+        const bKey=Number.isFinite(b.date)?b.date*direction:Infinity;
+        return aKey-bKey;
+      }).map(({entry})=>entry);
     }
 
     function groupTransferRows(entries) {
@@ -13809,6 +13900,116 @@ function renderSchedule() {
       (target || register.querySelector('summary')).focus();
     }
 
+    const transferCorrectionEl=id=>document.getElementById('transfer-correction-'+id);
+    let visibleTransferEntries=[],transferCorrectionDraft=null,transferCorrectionSaving=false;
+
+    function handleGroupTransferClick(event) {
+      const button=event.target.closest('button[data-transfer-edit]');
+      if (button) {
+        const entry=visibleTransferEntries[Number(button.dataset.transferEdit)];
+        if (entry) openTransferCorrection(entry);
+        return;
+      }
+      openTransferStudentProfile(event);
+    }
+
+    function transferEffectiveDateLabel(value) {
+      return isStudentTransferDate(value)?formatLocalDateDisplay(value):'Sin fecha';
+    }
+
+    function openTransferCorrection({transfer,transferIndex,studentId,name}) {
+      if (transferCorrectionSaving) return;
+      const dialog=transferCorrectionEl('dialog');
+      if (dialog.open) return;
+      transferCorrectionDraft={studentId,transferIndex,signature:g124Stable(transfer)};
+      transferCorrectionEl('context').textContent=[name,transfer.from_group||'Origen sin identificar',transfer.to_group||'Destino sin identificar'].join(' · ');
+      const date=transferCorrectionEl('date');
+      date.max=getLocalDateISO();
+      date.value=isStudentTransferDate(transfer.effective_date)?transfer.effective_date:'';
+      transferCorrectionEl('reason').value=typeof transfer.reason==='string'?transfer.reason:'';
+      transferCorrectionEl('status').textContent='';
+      const history=transferCorrectionEl('history');
+      const list=transferCorrectionEl('history-rows');
+      list.replaceChildren();
+      const corrections=Array.isArray(transfer.corrections)?transfer.corrections:[];
+      for (const change of corrections.slice().reverse()) {
+        if (!change || typeof change!=='object') continue;
+        const at=Date.parse(change.corrected_at);
+        const stamp=Number.isFinite(at)?studentTransferDateFormat.format(at):'Fecha sin identificar';
+        const item=document.createElement('li');
+        item.textContent=stamp+' · Fecha efectiva: '+transferEffectiveDateLabel(change.previous_effective_date)+' → '+
+          transferEffectiveDateLabel(change.effective_date)+' · Motivo: '+(change.previous_reason||'Sin motivo')+' → '+(change.reason||'Sin motivo');
+        list.append(item);
+      }
+      history.hidden=!list.childElementCount;
+      history.open=false;
+      dialog.showModal();
+    }
+
+    function applyTransferCorrection(student,draft,changes,now) {
+      const transfer=Array.isArray(student?.group_transfers)?student.group_transfers[draft.transferIndex]:null;
+      if (!transfer || g124Stable(transfer)!==draft.signature) {
+        throw Error('El traslado cambió desde que lo abriste. Recarga la página y vuelve a abrir el traslado.');
+      }
+      const previousDate=isStudentTransferDate(transfer.effective_date)?transfer.effective_date:'';
+      const previousReason=typeof transfer.reason==='string'?transfer.reason:'';
+      if (previousDate===changes.effective_date && previousReason===changes.reason) return null;
+      const corrections=Array.isArray(transfer.corrections)?transfer.corrections:[];
+      const entry={...transfer,...changes,corrections:[...corrections,{corrected_at:now,
+        previous_effective_date:previousDate,previous_reason:previousReason,...changes}]};
+      return {...student,updated_at:now,group_transfers:student.group_transfers.map((row,index)=>index===draft.transferIndex?entry:row)};
+    }
+
+    async function writeTransferCorrection(draft,changes) {
+      const db=await openDatabase();
+      return new Promise((resolve,reject)=>{
+        const tx=db.transaction('students','readwrite');
+        const store=tx.objectStore('students');
+        const read=store.get(draft.studentId);
+        let result, failure;
+        tx.oncomplete=()=>resolve(result);
+        tx.onabort=()=>reject(failure||tx.error||Error('No se pudo guardar la corrección.'));
+        read.onsuccess=()=>{
+          try {
+            result=applyTransferCorrection(read.result,draft,changes,new Date().toISOString());
+            if (result) store.put(result);
+          } catch (error) {failure=error;tx.abort();}
+        };
+      });
+    }
+
+    async function saveTransferCorrection(event) {
+      event.preventDefault();
+      if (!transferCorrectionDraft || transferCorrectionSaving) return;
+      const status=transferCorrectionEl('status');
+      const effective_date=transferCorrectionEl('date').value;
+      const reason=transferCorrectionEl('reason').value.trim().replace(/\s+/g,' ');
+      if ((effective_date && !isStudentTransferDate(effective_date)) || effective_date>getLocalDateISO() || reason.length>120) {
+        status.textContent='Revisa la fecha efectiva y escribe un motivo de hasta 120 caracteres.';
+        return;
+      }
+      transferCorrectionSaving=true;
+      for (const id of ['fields','save','cancel']) transferCorrectionEl(id).disabled=true;
+      status.textContent='Guardando corrección…';
+      let committed=false;
+      try {
+        const updated=await writeTransferCorrection(transferCorrectionDraft,{effective_date,reason});
+        if (!updated) {status.textContent='No hay cambios para guardar.';return;}
+        committed=true;
+        localData.students=localData.students.map(row=>row.student_id===updated.student_id?updated:row);
+        transferCorrectionEl('dialog').close();
+        renderGroupTransferRegister();
+        document.querySelector('#group-transfer-register > summary')?.focus();
+        showToast('Corrección de traslado guardada');
+      } catch (error) {
+        if (committed) showToast('La corrección se guardó. Vuelve a abrir Grupos para actualizar la bitácora.');
+        else status.textContent=error.message||'No se pudo guardar la corrección.';
+      } finally {
+        transferCorrectionSaving=false;
+        for (const id of ['fields','save','cancel']) transferCorrectionEl(id).disabled=false;
+      }
+    }
+
     function groupTransferSummaryHTML(entries,filters) {
       if (!filters.groupId || filters.invalid) return "";
       let incoming=0;
@@ -13819,11 +14020,36 @@ function renderSchedule() {
       }
       const net=incoming-outgoing;
       const balance=net>0?"+"+net:String(net);
-      return "<p><strong>Resumen del grupo según alumno, motivo y fechas</strong></p>"+
+      return "<p><strong>Resumen de entradas y salidas del grupo</strong></p>"+
         "<p>Entradas: "+incoming+" · Salidas: "+outgoing+" · Saldo: "+balance+"</p>";
     }
 
+    function schoolTransferSummaryHTML(matches,filters) {
+      const {schoolId,invalid}=filters;
+      if (!schoolId || invalid) return '';
+      let internal=0;
+      let incoming=0;
+      let outgoing=0;
+      let unidentified=0;
+      for (const {fromSchoolId,toSchoolId} of matches) {
+        if (!fromSchoolId || !toSchoolId) unidentified++;
+        else if (fromSchoolId===toSchoolId) internal++;
+        else if (toSchoolId===schoolId) incoming++;
+        else if (fromSchoolId===schoolId) outgoing++;
+      }
+      const unknown=unidentified?' · Con escuela sin identificar: '+unidentified:'';
+      return '<div class="mt-2"><p><strong>Movimientos del plantel en los resultados</strong></p>'+
+        '<p>Dentro del plantel: '+internal+' · Desde otro plantel: '+incoming+
+        ' · Hacia otro plantel: '+outgoing+unknown+'</p></div>';
+    }
+
     function renderGroupTransferRegister() {
+      const schoolFilter=document.getElementById('group-transfer-school');
+      const selectedSchool=schoolFilter.value;
+      const schools=localData.schools.map(school=>[school.school_id,school.school_name||'Escuela sin nombre'])
+        .sort((a,b)=>a[1].localeCompare(b[1],'es-MX',{numeric:true}));
+      renderSelectOptions(schoolFilter,[['','Todas las escuelas'],...schools]);
+      schoolFilter.value=schools.some(([id])=>id===selectedSchool)?selectedSchool:'';
       const filter=document.getElementById('group-transfer-filter');
       const {entries,options}=groupTransferRegisterData();
       const current=filter.value;
@@ -13833,7 +14059,7 @@ function renderSchedule() {
       direction.disabled=!filter.value;
       if (direction.disabled) direction.value='both';
       const filters=readGroupTransferFilters();
-      const matches=filteredGroupTransferEntries(entries,filters);
+      const matches=orderedGroupTransferEntries(entries,filters);
       const rows=groupTransferRows(matches);
       document.getElementById('group-transfer-export').disabled=!rows.length;
       document.getElementById('group-transfer-print').disabled=!rows.length;
@@ -13843,17 +14069,23 @@ function renderSchedule() {
       else if (entries.length) status=rows.length?rows.length+' de '+entries.length+' traslados':'Sin traslados que coincidan con los filtros.';
       document.getElementById('group-transfer-status').textContent=status;
       const summary=document.getElementById('group-transfer-summary');
-      summary.innerHTML=groupTransferSummaryHTML(entries,filters);
+      summary.innerHTML=groupTransferSummaryHTML(entries,filters)+schoolTransferSummaryHTML(matches,filters);
       summary.hidden=!summary.innerHTML;
       const groupIds=new Set(localData.groups.map(group=>group.group_id));
       const profileIds=matches.map(({studentId,groupId})=>groupIds.has(groupId)?studentId:null);
-      document.getElementById('group-transfer-results').innerHTML=rows.length?studentTransferTable(groupTransferColumns,rows,profileIds):'';
+      visibleTransferEntries=matches;
+      document.getElementById('group-transfer-results').innerHTML=rows.length?studentTransferTable(groupTransferColumns,rows,profileIds,true):'';
+    }
+
+    function resetGroupTransferFilters() {
+      document.getElementById('group-transfer-filters').reset();
+      renderGroupTransferRegister();
     }
 
     function exportGroupTransferRegister() {
       const filters=readGroupTransferFilters();
       if (filters.invalid) return showToast('Revisa el intervalo de fechas');
-      const rows=groupTransferRows(filteredGroupTransferEntries(groupTransferRegisterData().entries,filters));
+      const rows=groupTransferRows(orderedGroupTransferEntries(groupTransferRegisterData().entries,filters));
       if (!rows.length) return showToast('Sin traslados para exportar');
       downloadCSV('bitacora_traslados.csv',[groupTransferColumns,...rows.map(row=>row.map(g140CsvCell))]);
     }
@@ -13862,22 +14094,27 @@ function renderSchedule() {
       const filters=readGroupTransferFilters();
       if (filters.invalid) return showToast('Revisa el intervalo de fechas');
       const {entries,options}=groupTransferRegisterData();
-      const rows=groupTransferRows(filteredGroupTransferEntries(entries,filters));
+      const matches=orderedGroupTransferEntries(entries,filters);
+      const rows=groupTransferRows(matches);
       if (!rows.length) return showToast('Sin traslados para imprimir');
       const group=options.find(([id])=>id===filters.groupId)?.[1];
+      const school=localData.schools.find(row=>row.school_id===filters.schoolId);
       const directionLabels={incoming:'Solo entradas',outgoing:'Solo salidas',both:'Entradas y salidas'};
       const criteria=[
         ['Alumno',filters.query||'Todos'],
         ['Motivo del traslado',filters.reasonQuery||'Todos'],
+        ['Escuela de origen o destino',school?(school.school_name||'Escuela sin nombre'):'Todas las escuelas'],
+        ['Tipo de traslado',document.getElementById('group-transfer-scope').selectedOptions[0].textContent],
         ['Grupo',group||'Todos los grupos'],
         ['Movimiento en el grupo',directionLabels[filters.direction]||directionLabels.both],
         ['Filtrar por',filters.byEffectiveDate?'Fecha efectiva':'Fecha de registro'],
         ['Desde',filters.start?formatLocalDateDisplay(filters.start):'Sin límite'],
         ['Hasta',filters.end?formatLocalDateDisplay(filters.end):'Sin límite'],
+        ['Orden',document.getElementById('group-transfer-order').selectedOptions[0].textContent],
         ['Traslados',rows.length+' de '+entries.length]
       ].map(([label,value])=>'<p><strong>'+escapeHTML(label)+'</strong> · '+escapeHTML(value)+'</p>').join('');
       printStudentTransferReport('Bitácora de traslados',criteria+groupTransferSummaryHTML(entries,filters)+
-        studentTransferTable(groupTransferColumns,rows));
+        schoolTransferSummaryHTML(matches,filters)+studentTransferTable(groupTransferColumns,rows));
     }
 
     function renderHistoricalStudentGroups(student) {
@@ -14141,8 +14378,8 @@ function renderSchedule() {
           '</tbody></table></div>' : '<p>Sin fechas de asistencia registradas para esta consulta.</p>');
     }
 
-    function getStudentAttendanceSummary(studentId) {
-      const records = localData.attendance.filter(a=>a.student_id===studentId);
+    function getStudentAttendanceSummary(studentId, groupId) {
+      const records = localData.attendance.filter(a=>a.student_id===studentId && (groupId===undefined || a.group_id===groupId));
       const counts = {P:0,F:0,R:0,FJ:0,RJ:0,SA:0};
       records.forEach(r=>{ if (Object.prototype.hasOwnProperty.call(counts,r.attendance_status)) counts[r.attendance_status]++; });
       return { records, counts, percentage: calculateAttendancePercentage(records) };
@@ -15443,7 +15680,7 @@ function renderSchedule() {
       const group=localData.groups.find(g=>g.group_id===groupId); const school=group?localData.schools.find(x=>x.school_id===group.school_id):null;
       document.getElementById('report-student-name').textContent=s.full_name;
       document.getElementById('report-student-meta').textContent=`No. ${String(s.student_number||'—').padStart(2,'0')} · ${group?formatGroupLabelWithShift(group,school):''}`;
-      const sum=getStudentAttendanceSummary(studentId);
+      const sum=getStudentAttendanceSummary(studentId,groupId);
       document.getElementById('report-student-attendance').textContent=sum.percentage===null?'—':`${Math.round(sum.percentage)}%`;
       document.getElementById('report-student-attendance-detail').textContent=`P ${sum.counts.P} · F ${sum.counts.F} · R ${sum.counts.R} · FJ ${sum.counts.FJ} · RJ ${sum.counts.RJ} · SA ${sum.counts.SA}`;
       const {filter, matching, total} = getStudentReportActivities(studentId, groupId, period);
@@ -16098,19 +16335,32 @@ function renderSchedule() {
       }).join('');
     }
 
+    function familyContactEvaluationHTML(studentId,group) {
+      const rows=['T1','T2','T3'].map((term,index)=>{
+        const grade=getReportStudentEvaluation(studentId,group.group_id,term);
+        return '<tr><td>Trimestre '+(index+1)+'</td><td>'+escapeHTML(trimesterGradeDisplay(grade.average))+'</td><td>'+
+          escapeHTML(grade.source)+'</td></tr>';
+      }).join('');
+      return '<h2>Calificaciones del grupo</h2><table><thead><tr><th scope="col">Periodo</th><th scope="col">Calificación</th>'+
+        '<th scope="col">Origen de la nota</th></tr></thead><tbody>'+rows+'</tbody></table>';
+    }
+
     function printFamilyContact(contactId) {
       const c=(localData.family_contacts||[]).find(x=>x.contact_id===contactId);
       if(!c) return;
       const st=localData.students.find(s=>s.student_id===c.student_id);
       const g=localData.groups.find(x=>x.group_id===c.group_id);
-      const school=localData.schools.find(x=>x.school_id===(c.school_id||g?.school_id));
+      const school=localData.schools.find(x=>x.school_id===(g?.school_id||c.school_id));
+      const groupLabel=g?formatGroupLabelWithShift(g,school)+' · Ciclo '+getGroupSchoolYear(g):'Grupo sin ficha';
+      const evaluations=g?familyContactEvaluationHTML(c.student_id,g):'';
       const history=studentAttendanceHistoryForGroup(localData.attendance.filter(row=>row.student_id===c.student_id),g);
       const w=window.open('','_blank');
       if(!w) return showToast('Permite ventanas emergentes para imprimir');
       w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Seguimiento con familia</title><style>body{font-family:Arial;margin:28px;color:#172226}h1{font-size:22px;color:#145b4b}h2{font-size:12px;text-transform:uppercase;margin-top:16px}p{font-size:11px;line-height:1.5}.box{border:1px solid #ccc;padding:12px;border-radius:8px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:6px;border:1px solid #ccc;text-align:left}thead{display:table-header-group}tr{break-inside:avoid}th{background:#edf7f1}</style></head><body>
         <h1>Registro de comunicación y seguimiento con familia</h1>
         <p><strong>Alumno:</strong> ${escapeHTML(st?.full_name||'')}</p>
-        <p><strong>Grupo:</strong> ${escapeHTML(g?formatGradeDisplay(g.grade,g.group_name):'')} · ${escapeHTML(g?.subject||'')} · ${escapeHTML(school?.school_name||'')}</p>
+        <p><strong>Grupo:</strong> ${escapeHTML(groupLabel)}</p>
+        ${evaluations}
         <p><strong>Fecha:</strong> ${escapeHTML(formatDateForDisplay(c.contact_date))} · <strong>Medio:</strong> ${escapeHTML(FAMILY_METHOD_LABELS[c.contact_method]||c.contact_method||'')}</p>
         ${c.contact_person?`<p><strong>Persona contactada:</strong> ${escapeHTML(c.contact_person)}${c.relationship?' · '+escapeHTML(c.relationship):''}</p>`:''}
         <h2>Motivo</h2><div class="box"><p>${escapeHTML(c.purpose||'')}</p></div>
@@ -18330,8 +18580,7 @@ function driveDifferenceRows(store,differences,snapshot,records){
       [student?.full_name,groupLabel(source.groups.get(record.group_id),source),
         store==='attendance'?record.attendance_date:source.activities.get(record.activity_id)].filter(Boolean).join(' · ');
     const local=describe(here,sources[0]),remote=describe(there,sources[1]);
-    return [label||'Registro sin nombre',local,remote,
-      !here?'Solo en Drive':!there?'Solo en este equipo':local===remote?'Hay diferencias en otros campos':'Datos distintos'];
+    return driveDifferenceDetail(label||'Registro sin nombre',local,remote,!here?'remote':!there?'local':'changed');
   });
 }
 
@@ -18374,11 +18623,32 @@ async function reviewDriveDifferences({file,backup,token,store},button){
   }
 }
 
-function openDriveDifferenceDetails(label,rows,review){
+function driveDifferenceDetail(label,local,remote,kind) {
+  const status=kind==='remote'?'Solo en Drive':kind==='local'?'Solo en este equipo':
+    local===remote?'Hay diferencias en otros campos':'Datos distintos';
+  return {kind,cells:[label,local,remote,status]};
+}
+
+function downloadDriveDifferenceCSV(label,rows,{backupDate,comparedAt,filterLabel}) {
+  const filename='diferencias_drive_'+normalizeStudentName(label).replace(/[^\p{L}\p{N}]+/gu,'_')+'_'+
+    getLocalDateISO(new Date(comparedAt))+'.csv';
+  const data=[
+    ['Comparación de respaldo de Mi Control Docente'],['Módulo',label],['Tipo de diferencia',filterLabel],
+    ['Respaldo de Drive',driveFormatDate(backupDate)],['Comparación realizada',driveFormatDate(comparedAt)],
+    ['Diferencias',rows.length],[],['Registro','Este equipo','Drive','Comparación'],...rows
+  ];
+  downloadCSV(filename,data.map(row=>row.map(g140CsvCell)));
+}
+
+function openDriveDifferenceDetails(label,rows,review,comparison){
   const panel=document.getElementById('drive-difference-detail');
   const heading=document.getElementById('drive-difference-title');
   const body=document.getElementById('drive-difference-rows');
   const more=document.getElementById('drive-difference-more');
+  const exporter=document.getElementById('drive-difference-export');
+  const filter=document.getElementById('drive-difference-filter');
+  filter.value='';
+  let matches=[];
   const button=document.getElementById('drive-difference-review');
   const status=document.getElementById('drive-difference-review-status');
   button.hidden=!review;
@@ -18387,12 +18657,11 @@ function openDriveDifferenceDetails(label,rows,review){
   button.textContent=review?'Revisar '+label.toLocaleLowerCase('es')+' para recuperar':'';
   status.textContent='';
   heading.textContent='Diferencias en '+label.toLocaleLowerCase('es');
-  body.replaceChildren();
   let shown=0;
   function appendPage(){
-    for(const values of rows.slice(shown,shown+50)){
+    for(const {cells} of matches.slice(shown,shown+50)){
       const row=document.createElement('tr');
-      values.forEach((value,index)=>{
+      cells.forEach((value,index)=>{
         const cell=document.createElement(index===0?'th':'td');
         if(index===0) cell.scope='row';
         cell.textContent=value;
@@ -18400,15 +18669,92 @@ function openDriveDifferenceDetails(label,rows,review){
       });
       body.append(row);
     }
-    shown=Math.min(shown+50,rows.length);
-    document.getElementById('drive-difference-count').textContent=shown+' de '+rows.length+' diferencias.';
-    more.hidden=shown===rows.length;
+    shown=Math.min(shown+50,matches.length);
+    document.getElementById('drive-difference-count').textContent=matches.length
+      ? shown+' de '+matches.length+' diferencias.'
+      : 'No hay diferencias de este tipo.';
+    more.hidden=shown===matches.length;
     if(more.hidden&&document.activeElement===more) heading.focus();
   }
+  filter.onchange=()=>{
+    matches=filter.value?rows.filter(row=>row.kind===filter.value):rows;
+    shown=0;
+    body.replaceChildren();
+    exporter.hidden=!matches.length;
+    appendPage();
+  };
+  exporter.onclick=()=>{
+    if (!matches.length || panel.hidden || document.getElementById('drive-data-comparison').hidden) return;
+    downloadDriveDifferenceCSV(label,matches.map(row=>row.cells),{...comparison,filterLabel:filter.selectedOptions[0].textContent});
+  };
   more.onclick=appendPage;
   panel.hidden=false;
-  appendPage();
+  filter.onchange();
   heading.focus();
+}
+
+function driveAcademicComparisonEntries(data,fallback){
+  const students=new Map([...(fallback.students||[]),...(data.students||[])].map(row=>[row.student_id,row.full_name]));
+  const schools=new Map([...(fallback.schools||[]),...(data.schools||[])].map(row=>[row.school_id,row]));
+  const groups=new Map([...(fallback.groups||[]),...(data.groups||[])].map(row=>[row.group_id,row]));
+  const settings=Array.isArray(data.settings)?data.settings.map(row=>[row.key,row.value]):Object.entries(data.settings||{});
+  const year=settings.find(([key])=>key==='school_year')?.[1];
+  const groupLabel=id=>{
+    const group=groups.get(id);
+    return group?[formatGroupLabelWithShift(group,schools.get(group.school_id)),group.school_year||year].filter(Boolean).join(' · '):'Grupo '+id;
+  };
+  const transfers=new Map();
+  for (const student of data.students||[]) {
+    const seen=new Map();
+    for (const transfer of studentTransfers(student)) {
+      const identity=JSON.stringify([student.student_id,transfer.recorded_at,transfer.from_group_id,transfer.to_group_id]);
+      const occurrence=seen.get(identity)||0;
+      seen.set(identity,occurrence+1);
+      const [effective,recorded,from,oldNumber,to,newNumber,reason]=studentTransferCells(transfer);
+      const count=Array.isArray(transfer.corrections)?transfer.corrections.length:0;
+      transfers.set(JSON.stringify([identity,occurrence]),{value:g124Stable(transfer),
+        label:[student.full_name||'Alumno',recorded].join(' · '),
+        text:from+' (N.º '+oldNumber+') → '+to+' (N.º '+newNumber+') · Fecha efectiva: '+effective+
+          ' · Motivo: '+reason+(count?' · Correcciones: '+count:'')});
+    }
+  }
+  const grades=new Map();
+  const prefix='secretariat_grades::';
+  for (const [key,values] of settings) {
+    if (typeof key!=='string' || !key.startsWith(prefix) || !values || typeof values!=='object' || Array.isArray(values)) continue;
+    let ids;
+    try { ids=JSON.parse(key.slice(prefix.length)); } catch { continue; }
+    if (!Array.isArray(ids) || ids.length!==2 || typeof ids[0]!=='string' || !['T1','T2','T3'].includes(ids[1])) continue;
+    const [groupId,term]=ids;
+    for (const [studentId,grade] of Object.entries(values)) {
+      if (!secretariatIsRecordedGrade(grade)) continue;
+      grades.set(JSON.stringify([groupId,term,studentId]),{value:grade,text:String(grade),
+        label:[students.get(studentId)||'Alumno '+studentId,groupLabel(groupId),term].join(' · ')});
+    }
+  }
+  return {transfers,grades};
+}
+
+function driveAcademicDifferences(snapshot,records) {
+  const local=driveAcademicComparisonEntries(snapshot,records);
+  const remote=driveAcademicComparisonEntries(records,snapshot);
+  const categories=[];
+  for (const [module,store,label] of [['students','transfers','Traslados de alumnos'],['settings','grades','Calificaciones de Secretaría']]) {
+    if (!Object.hasOwn(records,module)) continue;
+    const differences=[];
+    let onlyLocal=0,onlyRemote=0,changed=0;
+    for (const key of new Set([...local[store].keys(),...remote[store].keys()])) {
+      const here=local[store].get(key),there=remote[store].get(key);
+      if (here && there && here.value===there.value) continue;
+      if (!there) onlyLocal++;
+      else if (!here) onlyRemote++;
+      else changed++;
+      differences.push(driveDifferenceDetail((here||there).label,here?.text??'Sin registro',there?.text??'Sin registro',
+        !here?'remote':!there?'local':'changed'));
+    }
+    if (differences.length) categories.push({store,label,onlyLocal,onlyRemote,changed,detailRows:differences});
+  }
+  return categories;
 }
 
 function driveDataComparison(snapshot,records){
@@ -18434,6 +18780,7 @@ function driveDataComparison(snapshot,records){
     }
     if(differences.length) rows.push({store,label,onlyLocal,onlyRemote,changed,differences});
   }
+  rows.push(...driveAcademicDifferences(snapshot,records));
   return {rows,missing};
 }
 
@@ -18449,6 +18796,8 @@ async function compareLocalWithDrive(){
   document.getElementById('drive-difference-detail').hidden=true;
   document.getElementById('drive-difference-rows').replaceChildren();
   document.getElementById('drive-difference-more').onclick=null;
+  document.getElementById('drive-difference-export').onclick=null;
+  document.getElementById('drive-difference-filter').onchange=null;
   document.getElementById('drive-difference-review').onclick=null;
   body.replaceChildren();
   status.textContent='Comparando los datos guardados de este equipo con el respaldo en Drive…';
@@ -18464,11 +18813,12 @@ async function compareLocalWithDrive(){
     const snapshot=await g124Snapshot();
     if(token!==googleDriveAccessToken) throw Error('La cuenta o sesión cambió. Vuelve a comparar.');
     const {rows,missing}=driveDataComparison(snapshot,backup.records);
+    const comparison={backupDate:file.modifiedTime,comparedAt:new Date().toISOString()};
     status.textContent='Respaldo del '+driveFormatDate(file.modifiedTime)+'. '+
       (rows.length?'El respaldo y los datos guardados de este equipo tienen diferencias.':
         'Los registros de los módulos comparados coinciden.')+
       (missing.length?' Módulos ausentes del respaldo: '+missing.join(', ')+'.':'');
-    for(const {store,label,onlyLocal,onlyRemote,changed,differences} of rows){
+    for(const {store,label,onlyLocal,onlyRemote,changed,differences,detailRows} of rows){
       const row=document.createElement('tr');
       [label,onlyLocal,onlyRemote,changed].forEach((value,index)=>{
         const cell=document.createElement(index===0?'th':'td');
@@ -18477,7 +18827,7 @@ async function compareLocalWithDrive(){
         row.append(cell);
       });
       const details=document.createElement('td');
-      if(['groups','students','attendance','activity_results'].includes(store)){
+      if(detailRows||['groups','students','attendance','activity_results'].includes(store)){
         const button=document.createElement('button');
         button.type='button';
         button.className='rounded-lg border px-2 py-1 font-bold';
@@ -18485,7 +18835,7 @@ async function compareLocalWithDrive(){
         button.setAttribute('aria-label','Ver diferencias de '+label.toLocaleLowerCase('es'));
         button.onclick=()=>{
           const review=['attendance','activity_results'].includes(store)?{file,backup,token,store}:null;
-          openDriveDifferenceDetails(label,driveDifferenceRows(store,differences,snapshot,backup.records),review);
+          openDriveDifferenceDetails(label,detailRows||driveDifferenceRows(store,differences,snapshot,backup.records),review,comparison);
         };
         details.append(button);
       }else details.textContent='—';
@@ -21955,7 +22305,7 @@ function backupFieldDifferences(parsed,current){
     ['attendance','Asistencia','attendance_status',row=>[roster.get(row.student_id),row.attendance_date].filter(Boolean).join(' · ')],
     ['activity_results','Calificación','grade',row=>[roster.get(row.student_id),activities.get(row.activity_id)].filter(Boolean).join(' · ')]
   ];
-  return definitions.map(([store,label,field,describe])=>{
+  const fields=definitions.map(([store,label,field,describe])=>{
     const key=RESTORE_STORE_KEYS[store], fields=RESTORE_UNIQUE_COMPOSITES[store];
     const remote=new Map((records[store]||[]).map(row=>[row[key],row]));
     const remoteByContext=fields?new Map((records[store]||[]).map(row=>[restoreCompositeKey(row,fields),row])):null;
@@ -21973,6 +22323,9 @@ function backupFieldDifferences(parsed,current){
     }
     return {label,count,rows};
   }).filter(category=>category.count>0);
+  return fields.concat(driveAcademicDifferences(current,records).map(({label,detailRows})=>({
+    label,count:detailRows.length,rows:detailRows.slice(0,12).map(({cells:[name,local,file]})=>({name,local,file}))
+  })));
 }
 
 function backupFieldComparisonHTML(model,mode){
@@ -21983,7 +22336,7 @@ function backupFieldComparisonHTML(model,mode){
   const display=value=>e(Object.hasOwn(format,value)?format[value]:value);
   return '<section class="g188-quick-help"><h4>Cambios entre este dispositivo y el respaldo</h4><p>'+
     (mode==='replace'?'Si confirmas Reemplazar, se usarán los valores del respaldo. Revisa arriba cuántos registros locales no quedarían.':
-      'Si confirmas Combinar, estos registros conservarán el valor de este dispositivo.')+'</p>'+
+      'Combinar agrega registros nuevos y conserva el contenido de este dispositivo cuando ya existe el identificador del registro o la clave de configuración.')+'</p>'+
     categories.map(({label,count,rows})=>'<details><summary>'+e(label)+' ('+count+')</summary>'+
       '<div class="g124-scroll"><table><thead><tr><th scope="col">Registro</th><th scope="col">Este dispositivo</th>'+
       '<th scope="col">Respaldo</th></tr></thead><tbody>'+
@@ -23289,19 +23642,20 @@ function classroomGradeCourseTerms(value) {
     .trim().split(/\s+/).filter(Boolean);
 }
 
+function classroomGradeCourseMatches(course, search) {
+  if (course.id===search.trim()) return true;
+  const terms=classroomGradeCourseTerms(classroomGradeCourseLabel(course));
+  return classroomGradeCourseTerms(search).every(word=>terms.some(term=>{
+    if (/^\d+$/.test(word)) return term.match(/^\d+/)?.[0]===word;
+    return /^\d/.test(word)?term===word:term.includes(word);
+  }));
+}
+
 function classroomGradeRenderCourses() {
-  const search = classroomGradeEl('grade-course-search');
-  const select = classroomGradeEl('grade-course');
-  const query=classroomGradeCourseTerms(search.value);
+  const search=classroomGradeEl('grade-course-search');
+  const select=classroomGradeEl('grade-course');
   const previous=select.value;
-  const courses=classroomGradeCourses.filter(course=>{
-    if(course.id===search.value.trim()) return true;
-    const terms=classroomGradeCourseTerms(classroomGradeCourseLabel(course));
-    return query.every(word=>terms.some(term=>{
-      if(/^\d+$/.test(word)) return term.match(/^\d+/)?.[0]===word;
-      return /^\d/.test(word)?term===word:term.includes(word);
-    }));
-  });
+  const courses=classroomGradeCourses.filter(course=>classroomGradeCourseMatches(course,search.value));
   const placeholder = courses.length ? 'Elige una clase' : 'Sin clases que coincidan';
   renderSelectOptions(select, [['',placeholder], ...courses.map(course => [course.id,classroomGradeCourseLabel(course)])]);
   if (courses.some(course => course.id === previous)) select.value = previous;
@@ -23840,6 +24194,11 @@ function classroomSyncReset(){
   classroomSyncEl('controls').hidden=true;classroomSyncEl('apply').hidden=true;
 }
 
+function classroomSyncReadPublishedWork(courseId) {
+  const path='courses/'+encodeURIComponent(courseId)+'/courseWork';
+  return classroomGradeList(path,{courseWorkStates:'PUBLISHED',fields:'nextPageToken,courseWork(id,title,maxPoints,dueDate,creationTime)'},'courseWork');
+}
+
 function classroomSyncPublishedWork(work) {
   return work.filter(row=>typeof row.id==='string'&&typeof row.title==='string'&&row.title.trim())
       .sort((a,b)=>String(classroomSyncDueDate(a)||'9999').localeCompare(String(classroomSyncDueDate(b)||'9999')) ||
@@ -23855,8 +24214,12 @@ function classroomSyncCandidates(scope, target, work, includesGrades) {
     const link = scope.links.find(row=>row.course===target.courseId&&row.task===task.id);
     if (link) {
       const activity = scope.activities.find(row=>row.activity_id===link.activity);
-      const here = activity && activity.status!=='ARCHIVED' && (activity.trimester||'T1')===target.period;
-      return {task,kind:here && includesGrades?'linked':'excluded'};
+      if (!activity) return {task,kind:'excluded',reason:'El vínculo apunta a una actividad local que no se encontró.'};
+      if (activity.status==='ARCHIVED') return {task,kind:'excluded',reason:'La actividad local vinculada está archivada.'};
+      const period=activity.trimester||'T1';
+      if (period!==target.period) return {task,kind:'excluded',reason:'Ya vinculada en '+period+'.'};
+      if (!includesGrades) return {task,kind:'excluded',reason:'Ya vinculada en '+period+'. La lectura incluye solo actividades.'};
+      return {task,kind:'linked'};
     }
     const title = normalizeActivityToken(task.title);
     const matches = scope.activities.filter(row=>normalizeActivityToken(row.activity_name)===title);
@@ -23865,19 +24228,22 @@ function classroomSyncCandidates(scope, target, work, includesGrades) {
     const candidates = sameTerm.length ? available.filter(row=>sameTerm.includes(row)) : available;
     const options = candidates.map(row=>[row.activity_id,'Vincular a '+[row.activity_code,row.activity_name].filter(Boolean).join(' · ')]);
     if (sameTerm.length) {
-      return options.length ? {task,kind:'new',options,preferred:options.length===1?options[0][0]:''} : {task,kind:'excluded'};
+      return options.length
+        ? {task,kind:'review',options,preferred:options.length===1?options[0][0]:'',reason:'Hay un título coincidente en '+target.period+'. Revisa el vínculo antes de incluirla.'}
+        : {task,kind:'excluded',reason:'Las actividades con este título en '+target.period+' están archivadas o ya están vinculadas.'};
     }
     const preferred = otherTerms.length?'':'NEW';
     options.unshift(otherTerms.length ? ['NEW_REPEAT','Crear como actividad distinta'] : ['NEW','Crear actividad']);
-    return {task,kind:otherTerms.length?'similar':'new',options,preferred,otherTerms};
+    const reason=otherTerms.length?'Título coincidente en '+otherTerms.join(', ')+'.':'';
+    return {task,kind:otherTerms.length?'review':'new',options,preferred,reason};
   });
 }
 
 function classroomSyncRenderChecklist(candidates) {
   const host = classroomSyncEl('tasks');
   const groups = {};
-  const headings = {new:'Actividades disponibles',linked:'Ya vinculadas en este trimestre · consultar o actualizar notas',
-    similar:'Títulos que coinciden con otros trimestres · revisar antes de incluir'};
+  const headings = {new:'Nuevas para este trimestre',linked:'Ya vinculadas en este trimestre · consultar o actualizar notas',
+    review:'Requieren revisión del título o vínculo',excluded:'Fuera de la selección · ver motivo'};
   for (const [kind,heading] of Object.entries(headings)) {
     const rows = candidates.filter(row=>row.kind===kind);
     if (!rows.length) continue;
@@ -23897,16 +24263,22 @@ function classroomSyncRenderChecklist(candidates) {
     const {task}=item;
     const row=document.createElement('div');
     row.className='grid items-center gap-2 border-t py-2 sm:grid-cols-2';
+    const due=classroomSyncDueDate(task);
+    const created=/^\d{4}-\d{2}-\d{2}/.exec(task.creationTime||'')?.[0];
+    const date=due?' · Entrega '+due:created?' · Creada '+created:'';
+    const text=task.title+date+(item.reason?' · '+item.reason:'');
+    if (item.kind==='excluded') {
+      row.className='border-t py-2 text-sm';
+      row.textContent=text;
+      section.append(row);
+      continue;
+    }
     const label=document.createElement('label');
     label.className='flex items-start gap-2 text-sm';
     const check=document.createElement('input');
     check.type='checkbox';
     check.dataset.syncInclude=task.id;
-    const due=classroomSyncDueDate(task);
-    const created=/^\d{4}-\d{2}-\d{2}/.exec(task.creationTime||'')?.[0];
-    const date=due?' · Entrega '+due:created?' · Creada '+created:'';
-    const info=item.otherTerms?.length?' · Título existente en '+item.otherTerms.join(', '):'';
-    label.append(check,document.createTextNode(task.title+date+info));
+    label.append(check,document.createTextNode(text));
     row.append(label);
     if (item.kind!=='linked') {
       const select=document.createElement('select');
@@ -23941,7 +24313,7 @@ async function classroomSyncLoad(activitiesOnly = false) {
     const base='courses/'+encodeURIComponent(target.courseId);
     classroomSyncStatus('Leyendo actividades y calificaciones publicadas…');
     const [work, scope] = await Promise.all([
-      classroomGradeList(base+'/courseWork',{courseWorkStates:'PUBLISHED',fields:'nextPageToken,courseWork(id,title,maxPoints,dueDate,creationTime)'},'courseWork'),
+      classroomSyncReadPublishedWork(target.courseId),
       classroomSyncTransaction(false,target,scope=>scope)
     ]);
     let roster = [], submissions = [], gradeError = null;
@@ -23971,10 +24343,12 @@ async function classroomSyncLoad(activitiesOnly = false) {
     const candidates=classroomSyncCandidates(scope,target,published,includesGrades);
     const selectable=candidates.filter(row=>row.kind!=='excluded').length;
     classroomSyncRenderChecklist(candidates);
-    classroomSyncEl('controls').hidden=!selectable;
+    classroomSyncEl('controls').hidden=false;
+    classroomSyncEl('checklist-help').hidden=!selectable;
+    classroomSyncEl('preview').hidden=!selectable;
     const overwrite = classroomSyncEl('overwrite');
     overwrite.checked = false;
-    overwrite.closest('label').hidden = !includesGrades;
+    overwrite.closest('label').hidden = !includesGrades || !selectable;
     classroomSyncEl('apply').textContent = includesGrades ? 'Guardar actividades y notas en Mi Control Docente' : 'Guardar actividades en Mi Control Docente';
     const school = localData.schools.find(row => row.school_id === scope.group.school_id);
     const origin = classroomGradeCourseLabel(course);
@@ -24073,6 +24447,102 @@ async function classroomSyncApply() {
   }finally{
     classroomSyncBusy=false;classroomSyncEl('apply').disabled=false;
   }
+}
+
+let classroomDiagnosticRevision=0;
+
+function clearClassroomDiagnosis() {
+  classroomDiagnosticRevision++;
+  classroomSyncEl('diagnosis').textContent='';
+}
+
+function classroomCourseSelectionDiagnosis(group, courses, search) {
+  const shown=courses.filter(course=>classroomGradeCourseMatches(course,search));
+  const summary='Clases en esta cuenta: '+courses.length+' · Visibles con la búsqueda actual: '+shown.length+'.';
+  if (!courses.length) return [summary,'Comprueba que conectaste la cuenta con la que impartes la clase.'];
+  const groupLabel=formatGradeDisplay(group.grade,group.group_name);
+  const possible=courses.filter(course=>classroomGradeCourseMatches(course,groupLabel));
+  const visible=possible.filter(course=>shown.includes(course));
+  if (possible.length && visible.length<possible.length) {
+    return [summary,'La búsqueda oculta '+(possible.length-visible.length)+' posibles coincidencias de '+groupLabel+'. Borra la búsqueda para revisarlas.'];
+  }
+  if (visible.length) return [summary,'Posibles clases por nombre o sección: '+visible.slice(0,5).map(classroomGradeCourseLabel).join(' | ')+
+    (visible.length>5?' | y '+(visible.length-5)+' más':'')+'. Confirma la escuela y el turno antes de seleccionar.'];
+  return [summary,'Ninguna clase coincide por nombre o sección con '+groupLabel+'. Borra la búsqueda o intenta con el nombre exacto o el ID. Si sigue sin aparecer, revisa la cuenta docente.'];
+}
+
+async function diagnoseClassroomSync() {
+  const button=classroomSyncEl('diagnose');
+  const status=classroomSyncEl('diagnosis');
+  if (button.disabled) return;
+  if (classroomGradeBusy || classroomSyncBusy) {
+    status.textContent='Espera a que termine la consulta actual de Classroom.';
+    return;
+  }
+  const {group,period}=classroomGradeContext();
+  if (!group) {status.textContent='Elige un grupo en el cuaderno de calificaciones.';return;}
+  const school=localData.schools.find(row=>row.school_id===group.school_id);
+  const lines=['Destino local: '+formatGroupLabelWithShift(group,school)+' · '+period+'.'];
+  const token=classroomGradeToken;
+  if (!token || Date.now()>=classroomGradeExpiresAt || classroomGradeEl('grade-source').hidden) {
+    status.textContent=[...lines,'Conecta Google Classroom y espera a que termine la carga de clases. Revisa el aviso de conexión si aparece un error.'].join('\n');
+    return;
+  }
+  const courseId=classroomGradeEl('grade-course').value;
+  const course=classroomGradeCourses.find(row=>row.id===courseId);
+  if (!course) {
+    status.textContent=[...lines,...classroomCourseSelectionDiagnosis(group,classroomGradeCourses,classroomGradeEl('grade-course-search').value)].join('\n');
+    return;
+  }
+  const target={groupId:group.group_id,period,courseId};
+  const revision=++classroomDiagnosticRevision;
+  lines.push('Clase de Classroom: '+classroomGradeCourseLabel(course)+'.');
+  if (!classroomGradeCourseMatches(course,formatGradeDisplay(group.grade,group.group_name))) {
+    lines.push('El nombre de la clase no coincide con el grupo local. Confirma que sea el curso correcto.');
+  }
+  button.disabled=true;
+  status.textContent=[...lines,'Comprobando actividades publicadas y vínculos locales…'].join('\n');
+  try {
+    const [remote,local]=await Promise.allSettled([
+      classroomSyncReadPublishedWork(courseId),classroomSyncTransaction(false,target,scope=>scope)
+    ]);
+    const current=classroomGradeContext();
+    if (revision!==classroomDiagnosticRevision || current.group?.group_id!==target.groupId || current.period!==period ||
+      classroomGradeEl('grade-course').value!==courseId) return;
+    if (token!==classroomGradeToken && remote.status==='fulfilled') {
+      status.textContent='Cambió la conexión de Classroom. Vuelve a comprobar la sincronización.';
+      return;
+    }
+    const published=remote.status==='fulfilled'?classroomSyncPublishedWork(remote.value):null;
+    const duplicateTasks=published && new Set(published.map(row=>row.id)).size!==published.length;
+    if (duplicateTasks) lines.push('Classroom devolvió actividades repetidas. Vuelve a consultar la clase.');
+    else if (published) lines.push('Actividades publicadas: '+published.length+'.');
+    else lines.push('Lectura de actividades: '+(remote.reason?.message||'Falló la consulta de Classroom.'));
+    if (local.status==='rejected') lines.push('Revisión del destino: '+(local.reason?.message||'No se pudo leer el cuaderno local.'));
+    else {
+      const linked=local.value.links.filter(link=>link.course===courseId).length;
+      lines.push('Vínculos guardados de esta clase en el grupo: '+linked+'.');
+      if (published && !duplicateTasks) {
+        const candidates=classroomSyncCandidates(local.value,target,published,true);
+        const eligible=candidates.filter(row=>row.kind!=='excluded').length;
+        lines.push('Actividades disponibles para revisar en '+period+': '+eligible+' de '+published.length+'.');
+      }
+    }
+    status.textContent=lines.join('\n');
+  } catch (error) {
+    if (revision===classroomDiagnosticRevision) status.textContent=[...lines,error.message||'No se pudo completar el diagnóstico.'].join('\n');
+  } finally {
+    button.disabled=false;
+  }
+}
+
+classroomSyncEl('diagnose').onclick=diagnoseClassroomSync;
+for (const id of ['gradebook-group-select','gradebook-trimester-select','classroom-grade-course']) {
+  document.getElementById(id).addEventListener('change',clearClassroomDiagnosis);
+}
+classroomGradeEl('grade-course-search').addEventListener('input',clearClassroomDiagnosis);
+for (const id of ['grade-connect','grade-permissions']) {
+  classroomGradeEl(id).addEventListener('click',clearClassroomDiagnosis);
 }
 
 classroomSyncEl('load').onclick = () => classroomSyncLoad();
@@ -24269,7 +24739,7 @@ g134Refresh = function() {
       <h2 id="roster-update-title">Actualizar lista del grupo</h2>
       <p id="roster-update-group"></p>
     </header>
-    <div class="roster-update-content">
+    <div id="roster-update-content" class="roster-update-content">
       <p>Edita los números de lista, incluidos los intercambios entre alumnos. Usa el estado <strong>Baja definitiva</strong> para liberar el número y conservar el historial.</p>
       <details>
         <summary>Pegar lista oficial desde Excel o Sheets</summary>
@@ -24280,11 +24750,16 @@ g134Refresh = function() {
       </details>
       <button type="button" id="roster-update-add" class="roster-update-button">+ Alta de alumno</button>
       <div id="roster-update-rows"></div>
+      <section id="roster-update-preview" class="mt-3 rounded-xl border p-3" aria-labelledby="roster-update-preview-title" tabindex="-1" hidden>
+        <h3 id="roster-update-preview-title" class="font-bold">Cambios por guardar</h3>
+        <p class="text-sm">Los cambios de número y estado conservan el expediente del alumno. Revisa las posibles coincidencias entre grupos antes de dar de alta.</p>
+        <ul id="roster-update-preview-rows" class="mt-2 space-y-2 text-sm"></ul>
+      </section>
     </div>
     <footer>
       <p id="roster-update-status" role="status"></p>
       <button type="button" id="roster-update-cancel" class="roster-update-button">Cancelar</button>
-      <button type="submit" id="roster-update-save" class="roster-update-button">Guardar cambios</button>
+      <button type="submit" id="roster-update-save" class="roster-update-button">Revisar cambios</button>
     </footer>
   </form>
 </dialog>
@@ -24413,6 +24888,7 @@ function appendRosterUpdateRow(student=null,number='',name='') {
     remove.addEventListener('click',()=>{
       rosterUpdate.rows=rosterUpdate.rows.filter(item=>item!==record);
       row.remove();
+      resetRosterUpdatePreview();
     });
     row.append(rosterField('Nombre del alta',nameField),rosterField('Número de lista',numberField),remove);
   }
@@ -24432,6 +24908,7 @@ function openRosterUpdate(groupId) {
   rosterEditor('paste').value='';
   rosterEditor('status').textContent='';
   rosterEditor('paste-status').textContent='';
+  resetRosterUpdatePreview();
   const sort=students=>g237Sort(students,'NUMBER');
   for(const student of [...sort(baseline.filter(rosterActive)),...sort(baseline.filter(row=>!rosterActive(row)))]) appendRosterUpdateRow(student);
   rosterDialog.showModal();
@@ -24500,12 +24977,66 @@ function stageRosterPaste() {
       additions++;
     }
   }
+  resetRosterUpdatePreview();
   status.textContent=updates+' coincidencias por nombre y '+additions+' posibles altas. Verifica los nombres de las altas antes de guardar. Las ausencias en el archivo quedan sin cambios.'+
     (inactive?' Para reincorporar a los alumnos de baja, selecciona Activo en su fila.':'');
 }
 
+function resetRosterUpdatePreview() {
+  if (rosterUpdate) rosterUpdate.previewSignature=null;
+  rosterEditor('preview').hidden=true;
+  rosterEditor('preview-rows').replaceChildren();
+  rosterEditor('save').textContent='Revisar cambios';
+}
+
+function renderRosterUpdatePreview(draft,changes) {
+  const existing=new Map(draft.baseline.map(row=>[row.student_id,row]));
+  const otherGroups=new Map(getActiveCycleGroups().filter(group=>
+    group.group_id!==draft.group.group_id && group.school_id && group.school_id===draft.group.school_id
+  ).map(group=>[group.group_id,group]));
+  const possibleMoves=new Map();
+  for (const student of localData.students) {
+    const group=otherGroups.get(student.group_id);
+    if (!group || !rosterActive(student)) continue;
+    const name=normalizeStudentName(student.full_name);
+    if (!possibleMoves.has(name)) possibleMoves.set(name,new Set());
+    possibleMoves.get(name).add(formatGroupLabelWithShift(group));
+  }
+  const list=rosterEditor('preview-rows');
+  list.replaceChildren();
+  for (const row of changes) {
+    const old=existing.get(row.student_id);
+    const parts=[];
+    if (!old) {
+      parts.push('Alta nueva · Número '+row.student_number);
+      const matches=possibleMoves.get(normalizeStudentName(row.full_name));
+      if (matches?.size) parts.push('Posible traslado u homónimo en '+[...matches].join(', ')+'. Verifica si corresponde mover el expediente existente.');
+    } else {
+      if (Number(old.student_number)!==Number(row.student_number)) {
+        parts.push('Número '+(old.student_number||'—')+' → '+row.student_number);
+      }
+      const oldStatus=old.status||'ACTIVE';
+      if (oldStatus!==row.status) parts.push((rosterStatuses[oldStatus]||oldStatus)+' → '+rosterStatuses[row.status]);
+    }
+    const item=g258Element('li','border-t pt-2');
+    item.append(g258Element('strong','',row.full_name),g258Element('p','',parts.join(' · ')));
+    list.append(item);
+  }
+  const panel=rosterEditor('preview');
+  panel.hidden=false;
+  panel.focus();
+}
+
+for (const event of ['input','change']) {
+  rosterEditor('rows').addEventListener(event,()=>{
+    if (rosterUpdate?.previewSignature) resetRosterUpdatePreview();
+  });
+}
 rosterEditor('load').addEventListener('click',stageRosterPaste);
-rosterEditor('add').addEventListener('click',()=>appendRosterUpdateRow().nameField.focus());
+rosterEditor('add').addEventListener('click',()=>{
+  resetRosterUpdatePreview();
+  appendRosterUpdateRow().nameField.focus();
+});
 rosterEditor('cancel').addEventListener('click',()=>{if(!rosterSaving) rosterDialog.close();});
 rosterDialog.addEventListener('cancel',event=>{if(rosterSaving) event.preventDefault();});
 rosterDialog.addEventListener('close',()=>{if(!rosterDialog.open) rosterUpdate=null;});
@@ -24518,13 +25049,17 @@ rosterEditor('form').addEventListener('submit',async event=>{
   try {
     const changes=rosterUpdateChanges(draft.group,draft.baseline,edits,new Date().toISOString());
     if(!changes.length){status.textContent='No hay cambios para guardar.';return;}
-    const oldIds=new Set(draft.baseline.map(row=>row.student_id));
-    const added=changes.filter(row=>!oldIds.has(row.student_id)).length;
-    const inactive=changes.filter(row=>row.status==='INACTIVE').length;
-    if(!confirm('¿Guardar '+changes.length+' cambios en '+rosterEditor('group').textContent+'?\n\nAltas nuevas: '+added+
-      '\nBajas definitivas: '+inactive+'\nEl historial de los alumnos existentes se conserva.')) return;
+    const signature=g124Stable(edits);
+    if (draft.previewSignature!==signature) {
+      renderRosterUpdatePreview(draft,changes);
+      draft.previewSignature=signature;
+      status.textContent=changes.length+' cambios listos para revisar.';
+      button.textContent='Guardar cambios';
+      return;
+    }
     rosterSaving=true;
     button.disabled=true;
+    rosterEditor('content').inert=true;
     status.textContent='Guardando la lista…';
     const saved=await saveRosterUpdate(draft,edits);
     rosterDialog.close();
@@ -24539,7 +25074,11 @@ rosterEditor('form').addEventListener('submit',async event=>{
   } catch(error) {
     if(rosterDialog.open) status.textContent=error.message||'No se pudo guardar la lista.';
     else showToast('Se guardó la lista. Vuelve a abrir el grupo para actualizar la pantalla.');
-  } finally {rosterSaving=false;button.disabled=false;}
+  } finally {
+    rosterSaving=false;
+    button.disabled=false;
+    rosterEditor('content').inert=false;
+  }
 });
 
 </script>
