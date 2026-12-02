@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G436 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G449 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -984,6 +984,44 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               </button>
             </div>
           </div>
+          <details id="group-transfer-register" class="mb-5 rounded-2xl border border-[#d9e1da] bg-white p-4" ontoggle="if (this.open) renderGroupTransferRegister()">
+            <summary class="cursor-pointer font-bold">Bitácora de traslados</summary>
+            <div class="mt-4 flex flex-wrap items-end gap-3">
+              <label class="block text-sm font-semibold">Alumno
+                <input id="group-transfer-search" type="search" class="mt-1 block w-full rounded-xl border p-2" oninput="renderGroupTransferRegister()">
+              </label>
+              <label class="block text-sm font-semibold">Motivo del traslado
+                <input id="group-transfer-reason-search" type="search" class="mt-1 block w-full rounded-xl border p-2" oninput="renderGroupTransferRegister()">
+              </label>
+              <label class="block min-w-0 max-w-full text-sm font-semibold">Grupo de origen o destino
+                <select id="group-transfer-filter" class="mt-1 block w-full rounded-xl border p-2" onchange="renderGroupTransferRegister()"></select>
+              </label>
+              <label class="block text-sm font-semibold">Movimiento en el grupo
+                <select id="group-transfer-direction" class="mt-1 block w-full rounded-xl border p-2 disabled:opacity-50" onchange="renderGroupTransferRegister()" disabled>
+                  <option value="both">Entradas y salidas</option>
+                  <option value="incoming">Solo entradas</option>
+                  <option value="outgoing">Solo salidas</option>
+                </select>
+              </label>
+              <label class="block text-sm font-semibold">Filtrar por
+                <select id="group-transfer-date-type" class="mt-1 block w-full rounded-xl border p-2" onchange="renderGroupTransferRegister()">
+                  <option value="recorded">Fecha de registro</option>
+                  <option value="effective">Fecha efectiva</option>
+                </select>
+              </label>
+              <label class="block text-sm font-semibold">Desde
+                <input id="group-transfer-start" type="date" class="mt-1 block w-full rounded-xl border p-2" oninput="renderGroupTransferRegister()" aria-describedby="group-transfer-status">
+              </label>
+              <label class="block text-sm font-semibold">Hasta
+                <input id="group-transfer-end" type="date" class="mt-1 block w-full rounded-xl border p-2" oninput="renderGroupTransferRegister()" aria-describedby="group-transfer-status">
+              </label>
+              <button id="group-transfer-export" type="button" class="rounded-xl border px-4 py-2 text-sm font-bold disabled:opacity-40" onclick="exportGroupTransferRegister()">Descargar CSV</button>
+              <button id="group-transfer-print" type="button" class="rounded-xl border px-4 py-2 text-sm font-bold disabled:opacity-40" onclick="printGroupTransferRegister()" disabled>Imprimir / Guardar PDF</button>
+            </div>
+            <p id="group-transfer-status" class="mt-3 text-sm" role="status"></p>
+            <div id="group-transfer-summary" class="mt-2 rounded-xl border border-[#d9e1da] p-3 text-sm" hidden></div>
+            <div id="group-transfer-results" class="mt-2" onclick="openTransferStudentProfile(event)"></div>
+          </details>
           <div id="all-group-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
             <!-- Dynamically populated -->
           </div>
@@ -1168,7 +1206,8 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               <p class="text-sm text-[#66767a]">Asistencia, evaluación, entregas, seguimientos y evidencias en una sola vista.</p>
             </div>
             <div class="flex flex-wrap gap-2 no-print">
-              <button type="button" class="rounded-xl border border-[#c7d3c8] px-4 py-2 text-sm font-bold" onclick="showView('groups')">Volver a grupos</button>
+              <button id="profile-back-to-groups" type="button" class="rounded-xl border border-[#c7d3c8] px-4 py-2 text-sm font-bold" onclick="showView('groups')">Volver a grupos</button>
+              <button id="profile-back-to-transfers" type="button" class="rounded-xl border border-[#c7d3c8] px-4 py-2 text-sm font-bold" hidden>Volver a la bitácora</button>
               <button type="button" class="rounded-xl border border-[#145b4b] text-[#145b4b] px-4 py-2 text-sm font-bold" onclick="exportStudentProfileCSV()">Exportar CSV</button>
               <button type="button" class="rounded-xl px-4 py-2.5 font-bold text-sm border border-[#145b4b] text-[#145b4b]" onclick="openStudentDossierFromProfile()">Expediente integral</button>
               <button type="button" class="rounded-xl px-4 py-2.5 font-bold text-sm border border-[#145b4b] text-[#145b4b]" onclick="openIndividualFollowupCenter(document.getElementById('profile-student-select')?.value||selectedProfileStudentId)">Seguimiento</button>
@@ -1215,7 +1254,8 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               <h4 class="mt-4 font-bold">Asistencia por fecha</h4>
               <div id="profile-attendance-history" class="text-sm"></div>
               <details id="profile-previous-groups" class="mt-4 rounded-lg border p-3" hidden>
-                <summary class="cursor-pointer font-bold">Historial de grupos anteriores</summary>
+                <summary class="cursor-pointer font-bold">Historial de grupos y traslados</summary>
+                <button type="button" class="mt-3 rounded-xl border border-[#c7d3c8] px-3 py-2 text-sm font-semibold" onclick="printHistoricalStudentGroups()">Imprimir / Guardar PDF</button>
                 <div id="profile-previous-groups-list" class="mt-2 text-sm"></div>
               </details>
             </div>
@@ -3502,6 +3542,13 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
           <label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Grupo</label>
           <select id="edit-student-group" required class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm" onchange="previewStudentMoveImpact()"></select>
         </div>
+        <div id="student-move-date-field" hidden>
+          <label for="student-move-date" class="block text-xs font-bold uppercase text-[#66767a] mb-1">Fecha efectiva del traslado</label>
+          <input id="student-move-date" type="date" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm" aria-describedby="student-move-date-help" disabled>
+          <p id="student-move-date-help" class="mt-1 text-xs text-[#66767a]">Indica cuándo ocurrió el cambio. La lista del grupo se actualiza al guardar.</p>
+          <label for="student-move-reason" class="mt-3 mb-1 block text-xs font-bold text-[#66767a]">Motivo del traslado (opcional)</label>
+          <input id="student-move-reason" type="text" maxlength="120" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm" disabled>
+        </div>
         <div id="student-move-impact" class="rounded-xl border border-[#d9e1da] bg-[#f7faf7] p-3 text-xs text-[#66767a]"></div>
         <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
           Un nombre coincidente genera advertencia, no bloqueo. Un número de lista ya ocupado en el grupo destino sí bloquea el guardado.
@@ -4000,8 +4047,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
       return `${prefix}-${ts}-${rand}`;
     }
 
-    function getLocalDateISO() {
-      const d = new Date();
+    function getLocalDateISO(d = new Date()) {
       const year = d.getFullYear();
       const month = String(d.getMonth() + 1).padStart(2, '0');
       const day = String(d.getDate()).padStart(2, '0');
@@ -4415,7 +4461,11 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
       if (viewId === 'schedule') renderSchedule();
       if (viewId === 'calendar') renderCalendarEvents();
       if (viewId === 'portfolio') renderPortfolio();
-      if (viewId === 'student-profile') renderStudentProfile();
+      if (viewId === 'student-profile') {
+        document.getElementById('profile-back-to-transfers').hidden=true;
+        document.getElementById('profile-back-to-groups').hidden=false;
+        renderStudentProfile();
+      }
       if (viewId === 'documents') renderDocuments();
       if (viewId === 'journal') { populateJournalFilters(); renderJournal(); }
       if (viewId === 'student-dossier') { populateDossierGroupSelect(); populateDossierStudentSelect(); renderStudentDossier(); }
@@ -6338,6 +6388,7 @@ function renderGroups() {
       populateSchoolDropdowns();
       const homeGrid = document.getElementById('group-grid');
       const allGrid = document.getElementById('all-group-grid');
+      if (document.getElementById('group-transfer-register')?.open) renderGroupTransferRegister();
       
       const operationalGroups = getActiveCycleGroups();
       if (operationalGroups.length === 0) {
@@ -7803,6 +7854,9 @@ function renderStudentManageList() {
       document.getElementById('edit-student-number').value=student.student_number||'';
       document.getElementById('edit-student-status').value=student.status||'ACTIVE';
       select.value=student.group_id;
+      const dateInput=document.getElementById('student-move-date');
+      dateInput.value=dateInput.max=getLocalDateISO();
+      document.getElementById('student-move-reason').value='';
       previewStudentMoveImpact();
       openModal('modal-edit-student');
     }
@@ -7813,6 +7867,12 @@ function renderStudentManageList() {
       const targetGroupId=document.getElementById('edit-student-group')?.value;
       const box=document.getElementById('student-move-impact');
       if(!student||!box) return;
+      const moved=Boolean(targetGroupId && targetGroupId!==student.group_id);
+      document.getElementById('student-move-date-field').hidden=!moved;
+      const dateInput=document.getElementById('student-move-date');
+      dateInput.disabled=!moved;
+      dateInput.required=moved;
+      document.getElementById('student-move-reason').disabled=!moved;
       const h=getStudentHistoryCounts(studentId);
       const total=Object.values(h).reduce((a,b)=>a+b,0);
       if(targetGroupId===student.group_id) {
@@ -7823,8 +7883,17 @@ function renderStudentManageList() {
       }
     }
 
+    function isStudentTransferDate(value) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) return false;
+      const date=new Date(value+'T00:00:00Z');
+      return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10)===value;
+    }
+
+    let studentEditSaving = false;
+
     async function saveStudentEdit(e) {
       e.preventDefault();
+      if (studentEditSaving) return;
       const studentId=document.getElementById('edit-student-id').value;
       const current=localData.students.find(s=>s.student_id===studentId);
       if(!current) return showToast('Alumno no encontrado');
@@ -7836,6 +7905,15 @@ function renderStudentManageList() {
       const status=document.getElementById('edit-student-status').value;
       if(!targetGroup||!fullName||!Number.isInteger(number)||number<1) return showToast('Revisa grupo, nombre y número de lista');
 
+      const moved=targetGroupId!==current.group_id;
+      const effectiveDate=moved?document.getElementById('student-move-date').value:'';
+      if (moved && (!isStudentTransferDate(effectiveDate) || effectiveDate>getLocalDateISO())) {
+        return showToast('Indica una fecha efectiva válida, igual o anterior a hoy');
+      }
+
+      const reason=moved?document.getElementById('student-move-reason').value.trim().replace(/\s+/g,' '):'';
+      if (reason.length>120) return showToast('El motivo del traslado admite hasta 120 caracteres');
+
       const collision=status==='INACTIVE'?null:getStudentByNumber(targetGroupId, number, studentId);
       if(collision) return showToast(`El número ${number} ya pertenece a ${collision.full_name} en el grupo destino`);
 
@@ -7845,12 +7923,29 @@ function renderStudentManageList() {
         if(!confirm(`Existe un posible duplicado u homónimo en el grupo destino:\n${msg}\n\n¿Guardar de todos modos?`)) return;
       }
 
-      if(targetGroupId!==current.group_id) {
+      if(moved) {
         const total=Object.values(getStudentHistoryCounts(studentId)).reduce((a,b)=>a+b,0);
-        if(!confirm(`¿Mover a este alumno a ${studentMoveGroupLabel(targetGroup)}?\n\nSe conservará su ID. ${total} registros históricos permanecerán ligados a sus grupos/actividades originales.`)) return;
+        if(!confirm(`¿Mover a este alumno a ${studentMoveGroupLabel(targetGroup)} con fecha efectiva del ${formatLocalDateDisplay(effectiveDate)}?\n\nSe conservará su ID. ${total} registros históricos permanecerán ligados a sus grupos/actividades originales.`)) return;
       }
 
-      const updated={...current, group_id:targetGroupId, school_id:targetGroup.school_id||'', full_name:fullName, first_name:fullName, student_number:number, status, updated_at:new Date().toISOString()};
+      const now=new Date().toISOString();
+      const updated={...current, group_id:targetGroupId, school_id:targetGroup.school_id||'', full_name:fullName, first_name:fullName, student_number:number, status, updated_at:now};
+      if (moved) {
+        const sourceGroup=localData.groups.find(group=>group.group_id===current.group_id);
+        const history=Array.isArray(current.group_transfers)?current.group_transfers:[];
+        updated.group_transfers=[...history,{
+          recorded_at:now,
+          effective_date:effectiveDate,
+          reason,
+          from_group_id:current.group_id,
+          to_group_id:targetGroupId,
+          from_group:sourceGroup?studentMoveGroupLabel(sourceGroup):'Grupo de origen sin ficha',
+          to_group:studentMoveGroupLabel(targetGroup),
+          from_number:current.student_number??null,
+          to_number:number
+        }];
+      }
+      studentEditSaving=true;
       try{
         await dbPut('students',updated);
         await refreshLocalCache();
@@ -7858,10 +7953,12 @@ function renderStudentManageList() {
         renderStudentManageList();
         loadAttendanceList();
         renderGroups();
-        showToast(targetGroupId!==current.group_id?'Alumno movido de grupo':'Alumno actualizado');
+        showToast(moved?'Alumno movido de grupo':'Alumno actualizado');
       }catch(err){
         console.error(err);
         showToast('Error al actualizar alumno');
+      }finally{
+        studentEditSaving=false;
       }
     }
 
@@ -13488,7 +13585,7 @@ function renderSchedule() {
       const select = document.getElementById('profile-group-select');
       if (!select) return;
       const current = preferredGroupId || select.value || activeGroupId || '';
-      const groups = localData.groups.filter(g => (g.status || 'ACTIVE') !== 'ARCHIVED');
+      const groups = localData.groups.filter(g => g.group_id===preferredGroupId || (g.status || 'ACTIVE') !== 'ARCHIVED');
       renderSelectOptions(select, groups.map(g => {
         const school = localData.schools.find(s => s.school_id === g.school_id);
         const label = formatGradeDisplay(g.grade, g.group_name) + ' · ' + (g.subject || '');
@@ -13585,14 +13682,217 @@ function renderSchedule() {
       return [...history.values()];
     }
 
+    const studentTransferColumns=['Fecha efectiva','Fecha de registro','Grupo y turno de origen','N.º anterior','Grupo y turno de destino','N.º nuevo','Motivo'];
+
+    function studentTransfers(student) {
+      return Array.isArray(student.group_transfers)
+        ? student.group_transfers.filter(row=>row && typeof row==='object')
+        : [];
+    }
+
+    const studentTransferDateFormat=new Intl.DateTimeFormat('es-MX',{dateStyle:'medium',timeStyle:'short'});
+
+    function studentTransferCells(row) {
+      const date=Date.parse(row.recorded_at);
+      const effective=isStudentTransferDate(row.effective_date)?formatLocalDateDisplay(row.effective_date):'—';
+      return [effective,Number.isFinite(date)?studentTransferDateFormat.format(date):'—',row.from_group||'—',row.from_number??'—',
+        row.to_group||'—',row.to_number??'—',typeof row.reason==='string' && row.reason.trim()?row.reason:'—'];
+    }
+
+    function studentTransferRows(student) {
+      return studentTransfers(student).reverse().map(studentTransferCells);
+    }
+
+    function studentTransferTable(columns,rows,profileIds=[]) {
+      const headers=columns.map(label=>'<th class="p-2" scope="col">'+escapeHTML(label)+'</th>').join('');
+      const body=rows.map((row,index)=>'<tr class="border-t">'+row.map((value,column)=>{
+        const label=escapeHTML(String(value));
+        const studentId=column===0?profileIds[index]:null;
+        const content=studentId?'<button type="button" class="font-semibold underline" data-transfer-student-id="'+
+          escapeHTML(studentId)+'" aria-label="Ver perfil de '+label+'">'+label+'</button>':label;
+        return '<td class="p-2">'+content+'</td>';
+      }).join('')+'</tr>').join('');
+      return '<div class="mt-2 overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr>'+headers+
+        '</tr></thead><tbody>'+body+'</tbody></table></div>';
+    }
+
+    function studentTransferHTML(rows) {
+      if (!rows.length) return '';
+      return '<section class="mb-3 rounded-xl border p-3"><h4 class="font-bold">Traslados registrados</h4>'+
+        studentTransferTable(studentTransferColumns,rows)+'</section>';
+    }
+
+    const groupTransferColumns=['Alumno',...studentTransferColumns];
+
+    function groupTransferRegisterData() {
+      const entries=localData.students.flatMap(student=>studentTransfers(student).map(transfer=>({
+        transfer, studentId:student.student_id, groupId:student.group_id,
+        name:student.full_name||'Alumno', date:Date.parse(transfer.recorded_at)
+      }))).sort((a,b)=>(b.date||0)-(a.date||0) || a.name.localeCompare(b.name,'es-MX'));
+      const labels=new Map();
+      for (const {transfer} of entries) {
+        for (const [id,label] of [[transfer.from_group_id,transfer.from_group],[transfer.to_group_id,transfer.to_group]]) {
+          if (id && !labels.has(id)) labels.set(id,label||'Grupo sin ficha');
+        }
+      }
+      const groups=localData.groups.filter(group=>labels.has(group.group_id));
+      for (const group of groups) labels.set(group.group_id,studentMoveGroupLabel(group));
+      return {entries, options:[...labels].sort((a,b)=>a[1].localeCompare(b[1],'es-MX',{numeric:true}))};
+    }
+
+    function readGroupTransferFilters() {
+      const start=document.getElementById('group-transfer-start').value;
+      const end=document.getElementById('group-transfer-end').value;
+      const query=document.getElementById('group-transfer-search').value.trim();
+      const reasonQuery=document.getElementById('group-transfer-reason-search').value.trim();
+      const groupId=document.getElementById('group-transfer-filter').value;
+      return {start,end,query,reasonQuery,groupId,
+        byEffectiveDate:document.getElementById('group-transfer-date-type').value==='effective',
+        direction:groupId?document.getElementById('group-transfer-direction').value:'both',
+        tokens:normalizeStudentName(query).split(/\s+/).filter(Boolean),
+        reasonTokens:normalizeStudentName(reasonQuery).split(/\s+/).filter(Boolean),
+        invalid:Boolean(start && end && start>end)
+      };
+    }
+
+    function filteredGroupTransferEntries(entries,{tokens,reasonTokens,groupId,start,end,invalid,byEffectiveDate,direction}) {
+      if (invalid) return [];
+      return entries.filter(({name,transfer,date})=>{
+        if (groupId) {
+          const matchesOrigin=direction!=='incoming' && transfer.from_group_id===groupId;
+          const matchesDestination=direction!=='outgoing' && transfer.to_group_id===groupId;
+          if (!matchesOrigin && !matchesDestination) return false;
+        }
+        const normalizedName=normalizeStudentName(name);
+        if (!tokens.every(token=>normalizedName.includes(token))) return false;
+        if (reasonTokens.length) {
+          const reason=normalizeStudentName(typeof transfer.reason==='string'?transfer.reason:'');
+          if (!reasonTokens.every(token=>reason.includes(token))) return false;
+        }
+        if (!start && !end) return true;
+        const day=byEffectiveDate?transfer.effective_date:(Number.isFinite(date)?getLocalDateISO(new Date(date)):'');
+        return isStudentTransferDate(day) && (!start || day>=start) && (!end || day<=end);
+      });
+    }
+
+    function groupTransferRows(entries) {
+      return entries.map(({name,transfer})=>[name,...studentTransferCells(transfer)]);
+    }
+
+    function openTransferStudentProfile(event) {
+      const button=event.target.closest('button[data-transfer-student-id]');
+      if (!button) return;
+      const studentId=button.dataset.transferStudentId;
+      const student=localData.students.find(row=>row.student_id===studentId);
+      if (!student || !localData.groups.some(group=>group.group_id===student.group_id)) {
+        return showToast('Perfil del alumno no disponible');
+      }
+      const buttons=event.currentTarget.querySelectorAll('button[data-transfer-student-id]');
+      const index=Array.from(buttons).indexOf(button);
+      openStudentProfile(studentId);
+      const history=document.getElementById('profile-previous-groups');
+      if (history && !history.hidden) history.open=true;
+      const back=document.getElementById('profile-back-to-transfers');
+      back.onclick=()=>returnToGroupTransferRegister(studentId,index);
+      back.hidden=false;
+      document.getElementById('profile-back-to-groups').hidden=true;
+      back.focus();
+    }
+
+    function returnToGroupTransferRegister(studentId,index) {
+      const register=document.getElementById('group-transfer-register');
+      register.open=true;
+      showView('groups');
+      const buttons=Array.from(document.getElementById('group-transfer-results').querySelectorAll('button[data-transfer-student-id]'));
+      const sameStudent=button=>button?.dataset.transferStudentId===studentId;
+      const target=sameStudent(buttons[index])?buttons[index]:buttons.find(sameStudent);
+      (target || register.querySelector('summary')).focus();
+    }
+
+    function groupTransferSummaryHTML(entries,filters) {
+      if (!filters.groupId || filters.invalid) return "";
+      let incoming=0;
+      let outgoing=0;
+      for (const {transfer} of filteredGroupTransferEntries(entries,{...filters,direction:"both"})) {
+        if (transfer.to_group_id===filters.groupId) incoming++;
+        if (transfer.from_group_id===filters.groupId) outgoing++;
+      }
+      const net=incoming-outgoing;
+      const balance=net>0?"+"+net:String(net);
+      return "<p><strong>Resumen del grupo según alumno, motivo y fechas</strong></p>"+
+        "<p>Entradas: "+incoming+" · Salidas: "+outgoing+" · Saldo: "+balance+"</p>";
+    }
+
+    function renderGroupTransferRegister() {
+      const filter=document.getElementById('group-transfer-filter');
+      const {entries,options}=groupTransferRegisterData();
+      const current=filter.value;
+      renderSelectOptions(filter,[['','Todos los grupos'],...options]);
+      filter.value=options.some(([id])=>id===current)?current:'';
+      const direction=document.getElementById('group-transfer-direction');
+      direction.disabled=!filter.value;
+      if (direction.disabled) direction.value='both';
+      const filters=readGroupTransferFilters();
+      const matches=filteredGroupTransferEntries(entries,filters);
+      const rows=groupTransferRows(matches);
+      document.getElementById('group-transfer-export').disabled=!rows.length;
+      document.getElementById('group-transfer-print').disabled=!rows.length;
+      document.getElementById('group-transfer-end').setAttribute('aria-invalid',String(filters.invalid));
+      let status='Aquí aparecerán los traslados guardados desde la versión G439.';
+      if (filters.invalid) status='La fecha Hasta debe ser igual o posterior a la fecha Desde.';
+      else if (entries.length) status=rows.length?rows.length+' de '+entries.length+' traslados':'Sin traslados que coincidan con los filtros.';
+      document.getElementById('group-transfer-status').textContent=status;
+      const summary=document.getElementById('group-transfer-summary');
+      summary.innerHTML=groupTransferSummaryHTML(entries,filters);
+      summary.hidden=!summary.innerHTML;
+      const groupIds=new Set(localData.groups.map(group=>group.group_id));
+      const profileIds=matches.map(({studentId,groupId})=>groupIds.has(groupId)?studentId:null);
+      document.getElementById('group-transfer-results').innerHTML=rows.length?studentTransferTable(groupTransferColumns,rows,profileIds):'';
+    }
+
+    function exportGroupTransferRegister() {
+      const filters=readGroupTransferFilters();
+      if (filters.invalid) return showToast('Revisa el intervalo de fechas');
+      const rows=groupTransferRows(filteredGroupTransferEntries(groupTransferRegisterData().entries,filters));
+      if (!rows.length) return showToast('Sin traslados para exportar');
+      downloadCSV('bitacora_traslados.csv',[groupTransferColumns,...rows.map(row=>row.map(g140CsvCell))]);
+    }
+
+    function printGroupTransferRegister() {
+      const filters=readGroupTransferFilters();
+      if (filters.invalid) return showToast('Revisa el intervalo de fechas');
+      const {entries,options}=groupTransferRegisterData();
+      const rows=groupTransferRows(filteredGroupTransferEntries(entries,filters));
+      if (!rows.length) return showToast('Sin traslados para imprimir');
+      const group=options.find(([id])=>id===filters.groupId)?.[1];
+      const directionLabels={incoming:'Solo entradas',outgoing:'Solo salidas',both:'Entradas y salidas'};
+      const criteria=[
+        ['Alumno',filters.query||'Todos'],
+        ['Motivo del traslado',filters.reasonQuery||'Todos'],
+        ['Grupo',group||'Todos los grupos'],
+        ['Movimiento en el grupo',directionLabels[filters.direction]||directionLabels.both],
+        ['Filtrar por',filters.byEffectiveDate?'Fecha efectiva':'Fecha de registro'],
+        ['Desde',filters.start?formatLocalDateDisplay(filters.start):'Sin límite'],
+        ['Hasta',filters.end?formatLocalDateDisplay(filters.end):'Sin límite'],
+        ['Traslados',rows.length+' de '+entries.length]
+      ].map(([label,value])=>'<p><strong>'+escapeHTML(label)+'</strong> · '+escapeHTML(value)+'</p>').join('');
+      printStudentTransferReport('Bitácora de traslados',criteria+groupTransferSummaryHTML(entries,filters)+
+        studentTransferTable(groupTransferColumns,rows));
+    }
+
     function renderHistoricalStudentGroups(student) {
       const panel=document.getElementById('profile-previous-groups');
       const host=document.getElementById('profile-previous-groups-list');
       const history=historicalStudentGroups(student);
+      const transfers=studentTransferRows(student);
       panel.open=false;
-      panel.hidden=history.length===0;
+      panel.hidden=history.length===0 && transfers.length===0;
+      host.innerHTML=studentTransferHTML(transfers)+historicalStudentGroupsHTML(history);
+    }
+
+    function historicalStudentGroupsHTML(history) {
       const cell=value=>escapeHTML(String(value??'—'));
-      host.innerHTML=history.map(({groupId,attendance,activities,reported})=>{
+      return history.map(({groupId,attendance,activities,reported})=>{
         const group=localData.groups.find(row=>row.group_id===groupId);
         const title=group?studentMoveGroupLabel(group):'Grupo anterior sin ficha · '+groupId;
         const grades=reported.sort((a,b)=>a.term.localeCompare(b.term)).map(row=>row.term+' '+row.grade);
@@ -13604,6 +13904,40 @@ function renderSchedule() {
           (attendance.length?'<h5 class="mt-2 font-semibold">Asistencia</h5>'+studentAttendanceHistoryHTML(studentAttendanceHistory(group,attendance)):'')+
           (activityRows?'<h5 class="mt-2 font-semibold">Actividades y calificaciones</h5><div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr><th scope="col" class="p-2">Trimestre</th><th scope="col" class="p-2">Código</th><th scope="col" class="p-2">Actividad</th><th scope="col" class="p-2">Nota</th><th scope="col" class="p-2">Entrega</th></tr></thead><tbody>'+activityRows+'</tbody></table></div>':'')+'</section>';
       }).join('');
+    }
+
+    function printHistoricalStudentGroups() {
+      const studentId=document.getElementById('profile-student-select')?.value||selectedProfileStudentId;
+      const student=localData.students.find(row=>row.student_id===studentId);
+      if (!student) return showToast('Selecciona un alumno');
+      const history=historicalStudentGroups(student);
+      const transfers=studentTransferRows(student);
+      if (!history.length && !transfers.length) return showToast('El alumno aún no tiene traslados ni registros en grupos anteriores');
+      const currentGroup=localData.groups.find(row=>row.group_id===student.group_id);
+      const groupLabel=currentGroup?'<p><strong>Grupo actual</strong> · '+escapeHTML(studentMoveGroupLabel(currentGroup))+'</p>':'';
+      const studentLabel='<p><strong>Alumno</strong> · '+escapeHTML(student.full_name||'Alumno')+'</p>';
+      printStudentTransferReport('Historial de grupos y traslados',studentLabel+groupLabel+
+        studentTransferHTML(transfers)+historicalStudentGroupsHTML(history));
+    }
+
+    function printStudentTransferReport(title,content) {
+      const safeTitle=escapeHTML(title);
+      const printWindow=window.open('','_blank');
+      if (!printWindow) return showToast('Permite las ventanas emergentes para abrir el reporte e imprimirlo');
+      const printDocument=printWindow.document;
+      printDocument.open();
+      printDocument.write('<!doctype html><html lang="es"><head><meta charset="utf-8">'+
+        '<meta name="viewport" content="width=device-width,initial-scale=1"><title>'+safeTitle+'</title><style>'+
+        'body{margin:1.5rem auto;padding:0 1rem;max-width:60rem;font:14px/1.4 Arial,sans-serif;color:#172226}'+
+        'h1{font-size:1.5rem;margin-bottom:.5rem}h4{font-size:1rem;margin:.25rem 0}h5{font-size:.9rem;margin:.8rem 0 .25rem}'+
+        'section{border-top:1px solid #777;margin-top:1rem;padding-top:.5rem}h4,h5{break-after:avoid}'+
+        'table{border-collapse:collapse;width:100%;font-size:.85rem}th,td{border:1px solid #aaa;padding:.35rem;text-align:left;vertical-align:top;overflow-wrap:anywhere}'+
+        'thead{display:table-header-group}tr{break-inside:avoid}button{padding:.5rem .75rem;font:inherit}'+
+        '@media print{body{margin:0;padding:0;max-width:none}button{display:none}}'+
+        '</style></head><body><button type="button" onclick="window.print()">Imprimir / Guardar PDF</button>'+
+        '<h1>'+safeTitle+'</h1>'+content+'</body></html>');
+      printDocument.close();
+      setTimeout(()=>{ if (!printWindow.closed) printWindow.print(); },250);
     }
 
     function renderStudentProfile() {
@@ -13655,6 +13989,31 @@ function renderSchedule() {
       lucide.createIcons();
     }
 
+    function historicalStudentGroupsCSV(student) {
+      const previous=historicalStudentGroups(student);
+      if (!previous.length) return [];
+      const rows=[[],['HISTORIAL DE GRUPOS ANTERIORES']];
+      for (const {groupId,attendance,activities,reported} of previous) {
+        const group=localData.groups.find(row=>row.group_id===groupId);
+        rows.push([],['Grupo de origen',group?studentMoveGroupLabel(group):'Grupo anterior sin ficha · '+groupId]);
+        if (attendance.length) {
+          const history=studentAttendanceHistory(group,attendance);
+          rows.push(['Asistencia por fecha'],[studentAttendanceHistorySummary(history)],[studentAttendanceModuleNote],
+            studentAttendanceHistoryColumns,...history.rows);
+        }
+        if (activities.length) {
+          rows.push(['Actividades y calificaciones'],['Trimestre','Código','Actividad','Calificación','Entrega'],
+            ...activities.map(({activity,result})=>[activity?.trimester??'',activity?.activity_code??'',
+              activity?.activity_name||'Actividad sin ficha',result.grade??'',deliveryStatusLabel(result.delivery_status)]));
+        }
+        if (reported.length) {
+          rows.push(['Calificaciones reportadas a Secretaría'],['Trimestre','Calificación'],
+            ...reported.sort((a,b)=>a.term.localeCompare(b.term)).map(({term,grade})=>[term,grade]));
+        }
+      }
+      return rows.map(row=>row.map(g140CsvCell));
+    }
+
     function exportStudentProfileCSV() {
       const studentId=document.getElementById('profile-student-select')?.value||selectedProfileStudentId;
       const data=getStudentProfileData(studentId); if(!data) return showToast('Selecciona un alumno');
@@ -13666,6 +14025,9 @@ function renderSchedule() {
       rows.push([],['ACTIVIDADES'],['Periodo','Código','Actividad','Tipo','Entrega','Calificación']); activityRows.forEach(({activity:a,result:r})=>rows.push([a.trimester||'',a.activity_code||'',a.activity_name||'',activityTypeLabel(a.activity_type),deliveryStatusLabel(r?.delivery_status),r&&r.grade!==null&&r.grade!==undefined&&r.grade!==''?r.grade:'']));
       rows.push([],['SEGUIMIENTOS'],['Fecha','Estado','Observación','Acuerdos','Próxima revisión']); followups.forEach(o=>rows.push([o.observation_date||o.date||'',followupStateLabel(o.followup_status||o.status||'OPEN'),o.observation||o.notes||o.description||'',o.agreements||'',o.next_review_date||'']));
       rows.push([],['EVIDENCIAS'],['Fecha','Periodo','Título','Tipo','Referencia','Notas']); evidence.forEach(e=>rows.push([e.evidence_date||'',e.trimester||'',e.title||'',EVIDENCE_TYPE_LABELS[e.evidence_type]||e.evidence_type||'',e.source_reference||'',e.notes||'']));
+      const transfers=studentTransferRows(student);
+      if (transfers.length) rows.push([],['TRASLADOS REGISTRADOS'],studentTransferColumns,...transfers.map(row=>row.map(g140CsvCell)));
+      for (const row of historicalStudentGroupsCSV(student)) rows.push(row);
       downloadCSV(`perfil_${(student.full_name||'alumno').replace(/\s+/g,'_')}.csv`,rows);
     }
 
