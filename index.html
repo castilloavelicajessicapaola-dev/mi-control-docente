@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G478 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G480 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -1183,6 +1183,19 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div><h3 class="serif text-2xl font-bold">Calificaciones</h3><p class="text-sm text-[#66767a]">Calificaciones por trimestre y promedio anual. La nota reportada a Secretaría tiene prioridad cuando está guardada en este grupo.</p></div>
               <button type="button" class="rounded-xl border border-[#145b4b] text-[#145b4b] px-4 py-2 text-sm font-bold no-print" onclick="switchAndSelectGradebook(g65ClassroomGroupId)">Abrir captura completa</button><button type="button" class="rounded-xl border border-[#145b4b] text-[#145b4b] px-4 py-2 text-sm font-bold no-print" onclick="g116OpenForGroup(g65ClassroomGroupId)">Aula interactiva</button>
+            </div>
+            <div class="flex flex-wrap items-end gap-3">
+              <label class="text-sm font-semibold">Periodo
+                <select id="classroom-grade-period" class="mt-1 block rounded-lg border px-3 py-2 text-sm" onchange="filterClassroomGrades()">
+                  <option value="t1">Trimestre 1</option><option value="t2">Trimestre 2</option><option value="t3">Trimestre 3</option><option value="annual">Promedio anual</option>
+                </select>
+              </label>
+              <label class="text-sm font-semibold">Calificación
+                <select id="classroom-grade-range" class="mt-1 block rounded-lg border px-3 py-2 text-sm" onchange="filterClassroomGrades()">
+                  <option value="">Todas las calificaciones</option><option value="red">Rojo · 5 y 6</option><option value="yellow">Amarillo · 7 y 8</option><option value="green">Verde · 9 y 10</option><option value="pending">Sin calificación</option>
+                </select>
+              </label>
+              <p id="classroom-grade-count" role="status" class="pb-2 text-sm text-[#52666b]"></p>
             </div>
             <div class="bg-white rounded-3xl border border-[#d9e1da] overflow-x-auto">
               <table class="w-full text-sm min-w-[720px]">
@@ -6594,6 +6607,10 @@ function renderGroups() {
     let g65ClassroomTab='board';
 
     function g65OpenClassroom(groupId){
+      if (groupId !== g65ClassroomGroupId) {
+        document.getElementById('classroom-grade-period').value = 't1';
+        document.getElementById('classroom-grade-range').value = '';
+      }
       g65ClassroomGroupId=groupId;
       activeGroupId=groupId;
       g65ClassroomTab='board';
@@ -7407,11 +7424,44 @@ function g65RenderWork(){
       return grade === null ? evaluation : {average:grade, source:'Secretaría (origen)'};
     }
 
+    function classroomGradeRange(displayGrade) {
+      if (displayGrade === '—') return 'pending';
+      const grade = Number(displayGrade);
+      if (grade >= 5 && grade < 7) return 'red';
+      if (grade >= 7 && grade < 9) return 'yellow';
+      if (grade >= 9 && grade <= 10) return 'green';
+      return '';
+    }
+
+    function classroomGradeBadge(displayGrade) {
+      const color = {
+        red: 'bg-red-100 text-red-800',
+        yellow: 'bg-yellow-100 text-yellow-900',
+        green: 'bg-emerald-100 text-emerald-800'
+      }[classroomGradeRange(displayGrade)];
+      const label = escapeHTML(displayGrade);
+      return color
+        ? `<span class="inline-block min-w-[2rem] rounded-md px-2 py-0.5 font-bold ${color}">${label}</span>`
+        : label;
+    }
+
+    function filterClassroomGrades() {
+      const period = document.getElementById('classroom-grade-period').value;
+      const range = document.getElementById('classroom-grade-range').value;
+      const rows = document.getElementById('g65-grades-body').rows;
+      let shown = 0;
+      for (const row of rows) {
+        row.hidden = Boolean(range && row.dataset[period] !== range);
+        if (!row.hidden) shown++;
+      }
+      document.getElementById('classroom-grade-count').textContent = shown + ' de ' + rows.length + ' alumnos';
+    }
+
     function g65RenderGrades(){
       const body=document.getElementById('g65-grades-body');
       if(!body) return;
       const group=g65Group();
-      if(!group){body.innerHTML='';return;}
+      if(!group){body.innerHTML='';filterClassroomGrades();return;}
       const students=getGradebookStudentsSafe(g65ClassroomGroupId);
       const cfg=getEvaluationConfig(g65ClassroomGroupId);
       body.innerHTML=students.map((s,i)=>{
@@ -7421,15 +7471,20 @@ function g65RenderWork(){
         const annual=nums.length ? nums.reduce((a,b)=>a+b,0)/nums.length : null;
         const pass=Number(cfg?.passing_grade??6);
         const state=annual===null?'Pendiente':annual>=pass?'Aprobado':'Seguimiento';
-        return `<tr class="border-t">
+        const displayTerms=terms.map(term=>trimesterGradeDisplay(term.average));
+        const [t1,t2,t3]=displayTerms;
+        const annualDisplay=annual===null?'—':annual.toFixed(1);
+        return `<tr class="border-t" data-t1="${classroomGradeRange(t1)}" data-t2="${classroomGradeRange(t2)}"
+          data-t3="${classroomGradeRange(t3)}" data-annual="${classroomGradeRange(annualDisplay)}">
           <td class="px-4 py-3 text-xs text-[#66767a]">${escapeHTML(String(s.student_number||i+1))}</td>
           <td class="px-4 py-3 font-semibold">${escapeHTML(s.full_name)}</td>
-          ${terms.map(({average,source})=>`<td class="px-3 py-3 text-center">${trimesterGradeDisplay(average)}
+          ${terms.map(({source}, index)=>`<td class="px-3 py-3 text-center">${classroomGradeBadge(displayTerms[index])}
             ${source.startsWith('Secretaría')?`<span class="block text-xs text-[#52666b]">${source}</span>`:''}</td>`).join('')}
-          <td class="px-3 py-3 text-center font-bold">${annual===null?'—':annual.toFixed(1)}</td>
+          <td class="px-3 py-3 text-center font-bold">${classroomGradeBadge(annualDisplay)}</td>
           <td class="px-3 py-3 text-center font-bold ${state==='Aprobado'?'text-emerald-700':state==='Seguimiento'?'text-amber-700':'text-slate-500'}">${state}</td>
         </tr>`;
       }).join('');
+      filterClassroomGrades();
     }
 
 function populateGroupDropdowns() {
