@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G476 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G478 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -749,7 +749,13 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               <select id="journal-filter-period" class="rounded-xl border border-[#c7d3c8] p-2.5 text-sm" onchange="renderJournal()"><option value="ALL">Todas las fechas</option><option value="TODAY">Hoy</option><option value="WEEK">Esta semana</option><option value="MONTH">Este mes</option></select>
               <select id="journal-filter-status" class="rounded-xl border border-[#c7d3c8] p-2.5 text-sm" onchange="renderJournal()"><option value="">Todos los estados</option><option value="FINAL">Final</option><option value="DRAFT">Borrador</option></select>
               <input id="journal-filter-date" type="date" class="rounded-xl border border-[#c7d3c8] p-2.5 text-sm" onchange="renderJournal()">
-              <input id="journal-filter-search" class="rounded-xl border border-[#c7d3c8] p-2.5 text-sm" placeholder="Buscar tema, acuerdo..." oninput="renderJournal()">
+              <select id="journal-filter-content" aria-label="Contenido de la bitácora" class="rounded-xl border border-[#c7d3c8] p-2.5 text-sm" onchange="renderJournal()">
+                <option value="">Cualquier contenido</option>
+                <option value="pending">Con pendientes</option>
+                <option value="incidents">Con incidencias</option>
+                <option value="agreements">Con acuerdos</option>
+              </select>
+              <input id="journal-filter-search" class="md:col-span-5 rounded-xl border border-[#c7d3c8] p-2.5 text-sm" placeholder="Buscar tema, acuerdo..." oninput="renderJournal()">
             </div>
             <div class="flex flex-wrap gap-2 mt-3">
               <button type="button" class="px-3 py-2 rounded-xl border border-[#c7d3c8] text-xs font-bold" onclick="exportJournalCSV()">Exportar CSV</button>
@@ -850,6 +856,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
             </div>
           </div>
 
+          <p id="journal-filter-count" role="status" class="mb-2 text-sm text-[#52666b]"></p>
           <div id="journal-list" class="space-y-3"></div>
         </section>
 
@@ -1174,7 +1181,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
 
           <div id="g65-panel-grades" class="g65-panel hidden space-y-4"><section class="g118-report"><h3>Reporte de participaciones del aula</h3><div id="g118-classroom-report"></div></section>
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div><h3 class="serif text-2xl font-bold">Calificaciones</h3><p class="text-sm text-[#66767a]">Concentrado del grupo con T1, T2, T3 y promedio anual.</p></div>
+              <div><h3 class="serif text-2xl font-bold">Calificaciones</h3><p class="text-sm text-[#66767a]">Calificaciones por trimestre y promedio anual. La nota reportada a Secretaría tiene prioridad cuando está guardada en este grupo.</p></div>
               <button type="button" class="rounded-xl border border-[#145b4b] text-[#145b4b] px-4 py-2 text-sm font-bold no-print" onclick="switchAndSelectGradebook(g65ClassroomGroupId)">Abrir captura completa</button><button type="button" class="rounded-xl border border-[#145b4b] text-[#145b4b] px-4 py-2 text-sm font-bold no-print" onclick="g116OpenForGroup(g65ClassroomGroupId)">Aula interactiva</button>
             </div>
             <div class="bg-white rounded-3xl border border-[#d9e1da] overflow-x-auto">
@@ -7384,13 +7391,32 @@ function g65RenderWork(){
         : '<div class="p-8 text-center text-sm text-[#66767a]">No hay alumnos activos.</div>';
     }
 
+    function getClassroomStudentEvaluation(student, group, term) {
+      const evaluation = getReportStudentEvaluation(student.student_id, group.group_id, term);
+      if (evaluation.average !== null) return evaluation;
+
+      const latest = studentTransfers(student).at(-1);
+      if (latest?.to_group_id !== group.group_id) return evaluation;
+      const origin = localData.groups.find(item => item.group_id === latest.from_group_id);
+      const subject = String(group.subject || '').trim();
+      if (!origin || !subject || String(origin.grade) !== String(group.grade) ||
+          subject.localeCompare(String(origin.subject || '').trim(), 'es-MX', {sensitivity:'base'}) !== 0 ||
+          getGroupSchoolYear(origin) !== getGroupSchoolYear(group)) return evaluation;
+
+      const grade = getSavedSecretariatGrade(student.student_id, origin.group_id, term);
+      return grade === null ? evaluation : {average:grade, source:'Secretaría (origen)'};
+    }
+
     function g65RenderGrades(){
       const body=document.getElementById('g65-grades-body');
       if(!body) return;
+      const group=g65Group();
+      if(!group){body.innerHTML='';return;}
       const students=getGradebookStudentsSafe(g65ClassroomGroupId);
       const cfg=getEvaluationConfig(g65ClassroomGroupId);
       body.innerHTML=students.map((s,i)=>{
-        const vals=['T1','T2','T3'].map(t=>getStudentTrimesterEvaluation(s.student_id,g65ClassroomGroupId,t,false).average);
+        const terms=['T1','T2','T3'].map(term=>getClassroomStudentEvaluation(s,group,term));
+        const vals=terms.map(term=>term.average);
         const nums=vals.filter(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v))).map(Number);
         const annual=nums.length ? nums.reduce((a,b)=>a+b,0)/nums.length : null;
         const pass=Number(cfg?.passing_grade??6);
@@ -7398,7 +7424,8 @@ function g65RenderWork(){
         return `<tr class="border-t">
           <td class="px-4 py-3 text-xs text-[#66767a]">${escapeHTML(String(s.student_number||i+1))}</td>
           <td class="px-4 py-3 font-semibold">${escapeHTML(s.full_name)}</td>
-          ${vals.map(v=>`<td class="px-3 py-3 text-center">${trimesterGradeDisplay(v)}</td>`).join('')}
+          ${terms.map(({average,source})=>`<td class="px-3 py-3 text-center">${trimesterGradeDisplay(average)}
+            ${source.startsWith('Secretaría')?`<span class="block text-xs text-[#52666b]">${source}</span>`:''}</td>`).join('')}
           <td class="px-3 py-3 text-center font-bold">${annual===null?'—':annual.toFixed(1)}</td>
           <td class="px-3 py-3 text-center font-bold ${state==='Aprobado'?'text-emerald-700':state==='Seguimiento'?'text-amber-700':'text-slate-500'}">${state}</td>
         </tr>`;
@@ -12768,17 +12795,30 @@ function renderSchedule() {
     function getSundayISO(d=new Date()){ const x=new Date(getMondayISO(d)+'T00:00:00'); x.setDate(x.getDate()+6); return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`; }
     function journalSessionTypeLabel(v){ return ({REGULAR:'Clase regular',PROJECT:'Proyecto',EVALUATION:'Evaluación',RECOVERY:'Recuperación',TUTORING:'Tutoría / acompañamiento',OTHER:'Otro'})[v]||v||'Clase regular'; }
 
+    function journalHasContent(entry, field) {
+      const text = String(entry[field] ?? "").trim();
+      if (field === 'incidents') {
+        return text.split(/\r?\n/).some(line => {
+          const detail = line.trim();
+          return detail && !/^sin incidencias[.!]?$/.test(detail.toLowerCase());
+        });
+      }
+      return Boolean(text);
+    }
+
     function getFilteredJournalEntries() {
       const gid=document.getElementById('journal-filter-group')?.value||'';
       const period=document.getElementById('journal-filter-period')?.value||'ALL';
       const status=document.getElementById('journal-filter-status')?.value||'';
       const exact=document.getElementById('journal-filter-date')?.value||'';
+      const content=document.getElementById('journal-filter-content')?.value||'';
       const q=(document.getElementById('journal-filter-search')?.value||'').trim().toLowerCase();
       const today=getLocalDateISO(), ws=getMondayISO(), we=getSundayISO(), month=today.slice(0,7), year=getCurrentSchoolYear();
       return (localData.teacher_journal||[]).filter(j =>
         (!j.school_year||j.school_year===year) && (!gid||j.group_id===gid) && (!status||j.status===status) && (!exact||j.journal_date===exact) &&
         (period!=='TODAY'||j.journal_date===today) && (period!=='WEEK'||(j.journal_date>=ws&&j.journal_date<=we)) &&
         (period!=='MONTH'||String(j.journal_date||'').startsWith(month)) &&
+        (!content||journalHasContent(j,content)) &&
         (!q||[j.topic,j.activities,j.incidents,j.agreements,j.pending,j.notes].some(v=>(v||'').toLowerCase().includes(q)))
       ).sort((a,b)=>(b.journal_date||'').localeCompare(a.journal_date||'') || (b.updated_at||'').localeCompare(a.updated_at||''));
     }
@@ -13424,10 +13464,11 @@ function renderSchedule() {
       const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=String(v);};
       set('journal-stat-total',all.length);
       set('journal-stat-week',all.filter(j=>j.journal_date>=ws&&j.journal_date<=we).length);
-      set('journal-stat-incidents',all.filter(j=>(j.incidents||'').trim()).length);
+      set('journal-stat-incidents',all.filter(j=>journalHasContent(j,'incidents')).length);
       set('journal-stat-pending',all.filter(j=>(j.pending||'').trim()).length);
 
       const rows=getFilteredJournalEntries(), el=document.getElementById('journal-list');
+      set('journal-filter-count', rows.length === 1 ? '1 entrada encontrada' : rows.length + ' entradas encontradas');
       if(!el) return;
       if(!rows.length){ el.innerHTML='<div class="rounded-2xl border border-[#d9e1da] bg-white p-6 text-center text-sm text-[#66767a]">No hay entradas que coincidan con los filtros.</div>'; return; }
 
@@ -13465,7 +13506,7 @@ function renderSchedule() {
     }
 
     function clearJournalFilters() {
-      ['journal-filter-group','journal-filter-status','journal-filter-date','journal-filter-search'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+      ['journal-filter-group','journal-filter-status','journal-filter-date','journal-filter-content','journal-filter-search'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
       const p=document.getElementById('journal-filter-period'); if(p)p.value='ALL';
       renderJournal();
     }
@@ -14725,10 +14766,15 @@ function renderSchedule() {
       downloadCSV(`perfil_${(student.full_name||'alumno').replace(/\s+/g,'_')}.csv`,rows);
     }
 
+    function getSavedSecretariatGrade(studentId, groupId, term) {
+      const saved = localData.settings[secretariatGradeKey(groupId, term)];
+      const grade = saved && Object.hasOwn(saved, studentId) ? saved[studentId] : null;
+      return secretariatIsRecordedGrade(grade) ? grade : null;
+    }
+
     function getReportStudentEvaluation(studentId,groupId,term) {
-      const saved=localData.settings[secretariatGradeKey(groupId,term)];
-      const reported=saved && Object.hasOwn(saved,studentId)?saved[studentId]:null;
-      if (secretariatIsRecordedGrade(reported)) {
+      const reported=getSavedSecretariatGrade(studentId,groupId,term);
+      if (reported !== null) {
         return {average:reported,status:reported>=getEvaluationConfig(groupId).passing_grade?'PASS':'FOLLOW_UP',
           source:'Secretaría'};
       }
@@ -26526,6 +26572,8 @@ async function saveSecretariatTerms(group, terms, status, isCurrent) {
   const refresh=()=>{
     if (secretariatEl('panel').open && document.getElementById('activities-view').classList.contains('is-active')) renderSecretariatGrades();
     if (secretariatAnnualVisible()) renderSecretariatAnnual();
+    if (g65ClassroomTab==='grades' && g65ClassroomGroupId===group.group_id &&
+        document.getElementById('classroom-group-view').classList.contains('is-active')) g65RenderGrades();
   };
   secretariatSaving=true;
   refresh();
