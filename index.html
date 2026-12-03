@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G467 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G472 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -1089,6 +1089,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
             <div class="flex min-w-max gap-1">
               <button id="g65-tab-board" class="g65-tab px-4 py-2.5 rounded-xl text-sm font-bold bg-[#145b4b] text-white" onclick="g65SetTab('board')">Tablón</button>
               <button id="g65-tab-work" class="g65-tab px-4 py-2.5 rounded-xl text-sm font-bold text-[#145b4b] hover:bg-emerald-50" onclick="g65SetTab('work')">Trabajo de clase</button>
+              <button type="button" id="g65-tab-planning" class="g65-tab px-4 py-2.5 rounded-xl text-sm font-bold text-[#145b4b] hover:bg-emerald-50" aria-controls="g65-panel-planning" onclick="g65SetTab('planning')">Planeaciones</button>
               <button id="g65-tab-people" class="g65-tab px-4 py-2.5 rounded-xl text-sm font-bold text-[#145b4b] hover:bg-emerald-50" onclick="g65SetTab('people')">Personas</button>
               <button id="g65-tab-grades" class="g65-tab px-4 py-2.5 rounded-xl text-sm font-bold text-[#145b4b] hover:bg-emerald-50" onclick="g65SetTab('grades')">Calificaciones</button>
               <button type="button" id="g65-tab-secretariat" class="g65-tab px-4 py-2.5 rounded-xl text-sm font-bold text-[#145b4b] hover:bg-emerald-50" onclick="g65SetTab('secretariat')">Calificaciones reportadas a Secretaría</button>
@@ -1154,6 +1155,14 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
             </div>
             <div id="g65-work-list" class="space-y-5"></div>
           </div>
+
+          <section id="g65-panel-planning" class="g65-panel hidden space-y-4" aria-labelledby="g65-planning-title">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h3 id="g65-planning-title" class="serif text-2xl font-bold">Planeaciones del grupo</h3>
+              <button type="button" id="g65-create-plan" class="rounded-xl bg-[#145b4b] px-4 py-2 text-sm font-bold text-white no-print" onclick="openClassroomPlan()">+ Nueva planeación</button>
+            </div>
+            <div id="g65-planning-list" class="space-y-3"></div>
+          </section>
 
           <div id="g65-panel-people" class="g65-panel hidden space-y-4">
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -3175,6 +3184,8 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               <div class="space-y-2">
                 <p id="drive-recovery-status" role="status" class="text-xs text-[#44565a]">Consulta aquí la copia anterior a una restauración desde JSON o Drive.</p>
                 <button type="button" id="drive-recovery-download" class="px-4 py-2 rounded-xl border border-[#c7d3c8] text-sm font-bold" onclick="downloadDriveRecoveryCopy()" hidden>Descargar copia anterior a la restauración</button>
+                <button type="button" id="recovery-copy-review" class="px-4 py-2 rounded-xl border border-[#c7d3c8] text-sm font-bold disabled:opacity-50" onclick="reviewPreviousRecoveryCopy()" hidden>Revisar copia anterior</button>
+                <button type="button" id="recovery-copy-compare" class="px-4 py-2 rounded-xl border border-[#c7d3c8] text-sm font-bold disabled:opacity-50" onclick="comparePreviousRecoveryCopy()" hidden>Comparar copia anterior</button>
               </div>
               <section id="g128-reconcile-card"><h4>Comparar respaldos entre dispositivos</h4><p>Compara grupos, horarios y actividades del respaldo. Revisa asistencias y calificaciones antes de actualizar registros locales. La conciliación es manual; no mantiene una sincronización automática.</p><label class="g128-file">Elegir respaldo para comparar<input id="g128-file" type="file" accept=".json,application/json" onchange="g128ReadFile(event)"></label><button type="button" onclick="g128UndoLast()">Deshacer última conciliación</button><div id="g359-paused-card" hidden><p>Puedes retomar la comparación y sus marcas mientras esta pestaña siga abierta.</p><button id="g359-resume" type="button" onclick="g359Resume()">Reanudar comparación</button></div><p id="g128-card-status" role="status"></p><section id="g128-undo-issues" class="g188-quick-help" aria-label="Registros bloqueados" hidden></section><details id="g128-receipts" ontoggle="g128ToggleReceipts(this)">
   <summary>Historial de recuperaciones</summary>
@@ -3231,6 +3242,9 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
                         <option value="remote">Solo en el respaldo</option>
                         <option value="changed">Mismo registro con datos distintos</option>
                       </select>
+                    </label>
+                    <label class="my-2 block text-sm font-semibold">Buscar en las diferencias
+                      <input id="drive-difference-search" type="search" class="ml-2 max-w-full rounded-lg border px-2 py-1" placeholder="Alumno, grupo o valor" autocomplete="off">
                     </label>
                     <p id="drive-difference-count" role="status"></p>
                     <div class="g124-scroll mt-2">
@@ -3773,7 +3787,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
         <input type="hidden" id="plan-id">
         <div class="grid md:grid-cols-2 gap-3">
           <div><label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Título / tema</label><input type="text" id="plan-title" required placeholder="Ej. Herramientas, máquinas e instrumentos" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm"></div>
-          <div><label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Grupo</label><select id="plan-group-select" required class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm font-medium" onchange="populatePlanActivityOptions(this.value)"></select></div>
+          <div><label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Grupo</label><select id="plan-group-select" required class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm font-medium" onchange="changePlanPrimaryGroup(this.value)"></select></div>
         </div>
         <div class="grid sm:grid-cols-2 md:grid-cols-4 gap-3">
           <div><label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Trimestre</label><select id="plan-trimester" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm"><option value="T1">T1</option><option value="T2">T2</option><option value="T3">T3</option></select></div>
@@ -3781,6 +3795,11 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
           <div><label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Fecha final</label><input type="date" id="plan-end-date" required class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm"></div>
           <div><label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Estado</label><select id="plan-status" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm font-medium"><option value="Borrador">Borrador</option><option value="Publicado">Publicado</option><option value="Archivado">Archivado</option></select></div>
         </div>
+        <details id="plan-extra-groups" class="rounded-xl border border-[#c7d3c8] p-3">
+          <summary class="cursor-pointer font-bold text-sm">Asignar a más grupos</summary>
+          <p class="my-2 text-xs text-[#66767a]">Marca los grupos que recibirán la misma planeación. Puedes usar las fechas principales o indicar otras para cada grupo. Si indicas solo la fecha inicial, se usará ese día.</p>
+          <div id="plan-extra-rows" class="space-y-2" onchange="if (event.target.matches('[data-plan-target]')) updatePlanExtraGroups()"></div>
+        </details>
         <div><label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Contenido / PDA</label><textarea id="plan-content-pda" rows="3" placeholder="Contenido, PDA u objetivo de aprendizaje…" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm"></textarea></div>
         <div class="grid md:grid-cols-3 gap-3">
           <div><label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Inicio</label><textarea id="plan-opening" rows="5" placeholder="Activación, diagnóstico, propósito…" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm"></textarea></div>
@@ -3791,7 +3810,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
           <div><label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Recursos</label><textarea id="plan-resources" rows="3" placeholder="Chromebook, cuaderno, presentación, material…" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm"></textarea></div>
           <div><label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Evidencia / producto esperado</label><textarea id="plan-evidence" rows="3" placeholder="Producto, evidencia o criterio observable…" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm"></textarea></div>
         </div>
-        <div><label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Actividad vinculada (opcional)</label><select id="plan-activity-id" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm"><option value="">Sin actividad vinculada</option></select><p class="text-xs text-[#66767a] mt-1">La vinculación no modifica calificaciones ni crea entregas automáticamente.</p></div>
+        <div><label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Actividad vinculada (opcional)</label><select id="plan-activity-id" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm"><option value="">Sin actividad vinculada</option></select><p class="text-xs text-[#66767a] mt-1">La actividad se vincula al grupo principal. Cada planeación adicional tendrá su propio registro.</p></div>
         <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-[#d9e1da]">
           <button type="button" class="px-4 py-2 rounded-xl border border-gray-300 text-sm font-bold" onclick="closeModal('modal-add-plan')">Cancelar</button>
           <button type="submit" class="px-4 py-2 rounded-xl bg-[#145b4b] text-white text-sm font-bold">Guardar Planeación</button>
@@ -6521,6 +6540,7 @@ function renderGroups() {
         b.classList.remove('text-[#145b4b]');
       }
       if(tab==='work') g65RenderWork();
+      if(tab==='planning') renderClassroomPlans();
       if(tab==='people') g65RenderPeople();
       if(tab==='grades') g65RenderGrades();
       if(tab==='secretariat') renderSecretariatAnnual();
@@ -10991,80 +11011,234 @@ function renderGradebook(preserveDraft = false) {
       renderSelectOptions(el, [['', 'Sin actividad vinculada'], ...options]);
       if (acts.some(a => a.activity_id === selected)) el.value = selected;
     }
-    function openPlanModal(planId='') {
-      const form=document.querySelector('#modal-add-plan form'); if(form) form.reset();
-      document.getElementById('plan-id').value='';
-      document.getElementById('plan-modal-title').innerText=planId?'Editar Planeación Didáctica':'Nueva Planeación Didáctica';
-      const existing=planId?localData.plans.find(p=>p.plan_id===planId):null;
-      const defaultGroup=(existing&&existing.group_id)||activeGroupId||(localData.groups[0]&&localData.groups[0].group_id)||'';
-      document.getElementById('plan-group-select').value=defaultGroup;
-      if(existing){
-        document.getElementById('plan-id').value=existing.plan_id;
-        document.getElementById('plan-title').value=existing.title||'';
-        document.getElementById('plan-trimester').value=existing.trimester||'T1';
-        document.getElementById('plan-start-date').value=existing.start_date||existing.plan_date||'';
-        document.getElementById('plan-end-date').value=existing.end_date||existing.start_date||existing.plan_date||'';
-        document.getElementById('plan-status').value=normalizePlanStatus(existing.status);
-        document.getElementById('plan-content-pda').value=existing.content_pda||'';
-        document.getElementById('plan-opening').value=existing.opening||'';
-        document.getElementById('plan-development').value=existing.development||'';
-        document.getElementById('plan-closing').value=existing.closing||'';
-        document.getElementById('plan-resources').value=existing.resources||'';
-        document.getElementById('plan-evidence').value=existing.evidence||'';
-      } else {
-        document.getElementById('plan-trimester').value='T1';
-        document.getElementById('plan-start-date').value=todayISOPlan();
-        document.getElementById('plan-end-date').value=todayISOPlan();
-        document.getElementById('plan-status').value='Borrador';
+    const planEl=id=>document.getElementById('plan-'+id);
+    const planContentFields={title:'title',content_pda:'content-pda',opening:'opening',
+      development:'development',closing:'closing',resources:'resources',evidence:'evidence'};
+    let planSaving=false;
+
+    function planGroupLabel(group) {
+      const school=localData.schools.find(row=>row.school_id===group.school_id);
+      return formatGroupLabelWithShift(group,school);
+    }
+
+    function renderPlanExtraGroups(groups) {
+      planEl('extra-rows').innerHTML=groups.map(group=>'<div class="rounded-lg border p-2" data-plan-target-row>'+
+        '<label class="block text-sm font-semibold"><input type="checkbox" value="'+escapeHTML(group.group_id)+'" data-plan-target> '+
+        escapeHTML(planGroupLabel(group))+'</label>'+
+        '<div data-plan-target-dates class="mt-2 gap-2 sm:grid-cols-2" hidden>'+
+        '<label class="text-xs">Fecha inicial (opcional)<input type="date" data-plan-target-start class="block w-full rounded-lg border p-2" disabled></label>'+
+        '<label class="text-xs">Fecha final (opcional)<input type="date" data-plan-target-end class="block w-full rounded-lg border p-2" disabled></label>'+
+        '</div></div>').join('');
+      updatePlanExtraGroups();
+    }
+
+    function updatePlanExtraGroups() {
+      const primary=planEl('group-select').value;
+      for (const row of planEl('extra-rows').querySelectorAll('[data-plan-target-row]')) {
+        const check=row.querySelector('[data-plan-target]');
+        row.hidden=check.value===primary;
+        if (row.hidden) check.checked=false;
+        row.querySelector('[data-plan-target-dates]').classList.toggle('grid',check.checked);
+        row.querySelector('[data-plan-target-dates]').hidden=!check.checked;
+        for (const input of row.querySelectorAll('input[type="date"]')) input.disabled=!check.checked;
       }
-      populatePlanActivityOptions(defaultGroup, existing?existing.activity_id||'':'');
+    }
+
+    function changePlanPrimaryGroup(groupId) {
+      populatePlanActivityOptions(groupId);
+      updatePlanExtraGroups();
+    }
+
+    function openPlanModal(planId='',reuse=false,classroomGroupId='') {
+      if (planSaving) return;
+      const existing=planId?localData.plans.find(plan=>plan.plan_id===planId):null;
+      if (planId && !existing) return showToast('La planeación ya no está disponible');
+      const editing=Boolean(existing && !reuse);
+      const groups=getActiveCycleGroups();
+      const existingGroup=editing?localData.groups.find(group=>group.group_id===existing.group_id):null;
+      const choices=existingGroup && !groups.some(group=>group.group_id===existingGroup.group_id)?[existingGroup,...groups]:groups;
+      document.querySelector('#modal-add-plan form').reset();
+      planEl('id').value=editing?existing.plan_id:'';
+      planEl('modal-title').textContent=editing?'Editar Planeación Didáctica':reuse?'Reutilizar planeación':'Nueva Planeación Didáctica';
+      const groupSelect=planEl('group-select');
+      renderSelectOptions(groupSelect,choices.map(group=>[group.group_id,planGroupLabel(group)]),'Sin grupos');
+      const candidates=[editing?existing.group_id:classroomGroupId||planEl('filter-group').value,existing?.group_id,activeGroupId];
+      groupSelect.value=candidates.find(id=>choices.some(group=>group.group_id===id))||choices[0]?.group_id||'';
+      const day=(!classroomGroupId && planEl('filter-date').value)||todayISOPlan();
+      planEl('start-date').value=editing?(existing.start_date||existing.plan_date||''):day;
+      planEl('end-date').value=editing?(existing.end_date||existing.start_date||existing.plan_date||''):day;
+      const selectedTerm=classroomGroupId?existing?.trimester||getPendingAcademicTrimester():planEl('filter-trimester').value||existing?.trimester;
+      planEl('trimester').value=(editing?existing.trimester:selectedTerm)||'T1';
+      planEl('status').value=editing?normalizePlanStatus(existing.status):'Borrador';
+      for (const [field,id] of Object.entries(planContentFields)) planEl(id).value=existing?.[field]||'';
+      populatePlanActivityOptions(groupSelect.value,editing?existing.activity_id||'':'');
+      const extra=planEl('extra-groups');
+      extra.hidden=editing||groups.length<2;
+      extra.open=false;
+      renderPlanExtraGroups(editing?[]:groups);
       openModal('modal-add-plan');
     }
-    async function handleCreatePlan(e) {
-      e.preventDefault();
-      const id=document.getElementById('plan-id').value;
-      const groupId=document.getElementById('plan-group-select').value;
-      const group=localData.groups.find(g=>g.group_id===groupId);
-      const startDate=document.getElementById('plan-start-date').value;
-      const endDate=document.getElementById('plan-end-date').value;
-      if(!group){ showToast('Selecciona un grupo válido'); return; }
-      if(!startDate || !endDate || endDate<startDate){ showToast('Revisa el rango de fechas'); return; }
-      const old=id?localData.plans.find(p=>p.plan_id===id):null;
-      const record={
-        ...(old||{}), plan_id:id||generateId('pln'), school_id:group.school_id||'', group_id:groupId,
-        title:document.getElementById('plan-title').value.trim(), trimester:document.getElementById('plan-trimester').value,
-        start_date:startDate, end_date:endDate, status:normalizePlanStatus(document.getElementById('plan-status').value),
-        content_pda:document.getElementById('plan-content-pda').value.trim(), opening:document.getElementById('plan-opening').value.trim(),
-        development:document.getElementById('plan-development').value.trim(), closing:document.getElementById('plan-closing').value.trim(),
-        resources:document.getElementById('plan-resources').value.trim(), evidence:document.getElementById('plan-evidence').value.trim(),
-        activity_id:document.getElementById('plan-activity-id').value||null,
-        created_at:(old&&old.created_at)||new Date().toISOString(), updated_at:new Date().toISOString()
-      };
-      if(!record.title){ showToast('Escribe un título o tema'); return; }
-      try { await dbPut('plans',record); await refreshLocalCache(); renderPlans(); closeModal('modal-add-plan'); showToast(old?'Planeación actualizada':'Planeación creada'); }
-      catch(err){ console.error(err); showToast('Error al guardar planeación'); }
+
+    function buildPlanAssignments({old,primary,additional,content,trimester,status,activityId,cycle},groups,now) {
+      if (!content.title) throw Error('Escribe un título o tema');
+      if (!['T1','T2','T3'].includes(trimester)) throw Error('Selecciona un trimestre');
+      const active=group=>(group.status||'ACTIVE')!=='ARCHIVED' && String(group.school_year||cycle)===cycle;
+      const destinations=old?[primary]:[primary,...additional];
+      const seen=new Set();
+      return destinations.map((target,index)=>{
+        const group=groups.find(item=>item.group_id===target.groupId);
+        if (!group || (!active(group) && group.group_id!==old?.group_id)) throw Error('Selecciona un grupo válido del ciclo activo');
+        if (seen.has(group.group_id)) throw Error('Cada grupo debe seleccionarse una sola vez');
+        seen.add(group.group_id);
+        const useMainDates=index>0 && !target.start && !target.end;
+        const start=useMainDates?primary.start:target.start;
+        const end=useMainDates?primary.end:target.end||(index>0?target.start:'');
+        if (!g125DateValid(start) || !g125DateValid(end) || end<start) {
+          throw Error('Revisa las fechas de '+planGroupLabel(group));
+        }
+        return {...(old||{}),...content,plan_id:old?.plan_id||generateId('pln'),
+          school_id:group.school_id||'',group_id:group.group_id,trimester,status,start_date:start,end_date:end,
+          activity_id:index===0?activityId:null,created_at:old?.created_at||now,updated_at:now};
+      });
+    }
+
+    async function savePlanAssignments(draft) {
+      const db=await openDatabase();
+      return new Promise((resolve,reject)=>{
+        const tx=db.transaction(['plans','groups','activities'],'readwrite');
+        const store=tx.objectStore('plans');
+        const groups=tx.objectStore('groups').getAll();
+        const prior=draft.old?store.get(draft.old.plan_id):null;
+        const activity=draft.activityId?tx.objectStore('activities').get(draft.activityId):null;
+        let pending=1+Boolean(prior)+Boolean(activity),records,failure;
+        tx.oncomplete=()=>resolve(records);
+        tx.onabort=()=>reject(failure||tx.error||Error('No fue posible guardar la planeación'));
+        for (const request of [groups,prior,activity].filter(Boolean)) request.onsuccess=()=>{
+          if (--pending) return;
+          try {
+            if (prior && (!prior.result || g124Stable(prior.result)!==g124Stable(draft.old))) {
+              throw Error('La planeación cambió. Vuelve a abrirla antes de guardar');
+            }
+            if (activity && (!activity.result || activity.result.group_id!==draft.primary.groupId || activity.result.status==='ARCHIVED')) {
+              throw Error('Selecciona una actividad vigente del grupo principal');
+            }
+            records=buildPlanAssignments(draft,groups.result,new Date().toISOString());
+            for (const record of records) {
+              if (draft.old) store.put(record);
+              else store.add(record);
+            }
+          } catch (error) {failure=error;tx.abort();}
+        };
+      });
+    }
+
+    async function handleCreatePlan(event) {
+      event.preventDefault();
+      if (planSaving) return;
+      const id=planEl('id').value;
+      const old=id?localData.plans.find(plan=>plan.plan_id===id):null;
+      if (id && !old) return showToast('La planeación ya no está disponible');
+      const additional=Array.from(planEl('extra-rows').querySelectorAll('[data-plan-target]:checked'),check=>{
+        const row=check.closest('[data-plan-target-row]');
+        return {groupId:check.value,start:row.querySelector('[data-plan-target-start]').value,end:row.querySelector('[data-plan-target-end]').value};
+      });
+      const draft={old,additional,primary:{groupId:planEl('group-select').value,start:planEl('start-date').value,end:planEl('end-date').value},
+        trimester:planEl('trimester').value,status:normalizePlanStatus(planEl('status').value),activityId:planEl('activity-id').value||null,
+        cycle:getCurrentSchoolYear(),content:Object.fromEntries(Object.entries(planContentFields).map(([field,name])=>[field,planEl(name).value.trim()]))};
+      const form=event.currentTarget;
+      planSaving=true;
+      form.inert=true;
+      let saved=false;
+      try {
+        const records=await savePlanAssignments(draft);
+        saved=true;
+        closeModal('modal-add-plan');
+        await refreshLocalCache();
+        renderPlans();
+        if (g65ClassroomTab==='planning' && document.getElementById('classroom-group-view').classList.contains('is-active')) renderClassroomPlans();
+        showToast(old?'Planeación actualizada':records.length===1?'Planeación creada':'Planeación asignada a '+records.length+' grupos');
+      } catch(error) {
+        showToast(saved?'La planeación se guardó. Recarga la página para ver los cambios.':error.message||'Error al guardar planeación');
+      } finally {
+        planSaving=false;
+        form.inert=false;
+      }
     }
     function planStatusBadge(status){ status=normalizePlanStatus(status); return status==='Publicado'?'bg-emerald-100 text-emerald-800':status==='Archivado'?'bg-slate-200 text-slate-700':'bg-amber-100 text-amber-800'; }
+    function planDateRangeLabel(plan) {
+      const start=plan.start_date||plan.plan_date;
+      const end=plan.end_date;
+      if (!start) return end?formatLocalDateDisplay(end):'Sin fecha';
+      return end && end!==start?formatLocalDateDisplay(start)+' – '+formatLocalDateDisplay(end):formatLocalDateDisplay(start);
+    }
+
+    function sortPlansByDate(plans) {
+      return plans.sort((a,b)=>(b.start_date||b.plan_date||'').localeCompare(a.start_date||a.plan_date||'') ||
+        (b.updated_at||b.created_at||'').localeCompare(a.updated_at||a.created_at||''));
+    }
+
+    function openClassroomPlan(planId='') {
+      const group=g65Group();
+      if (!group || !getActiveCycleGroups().some(row=>row.group_id===group.group_id)) return showToast('Selecciona un grupo del ciclo activo');
+      if (planId && !localData.plans.some(plan=>plan.plan_id===planId && plan.group_id===group.group_id)) {
+        return showToast('La planeación ya no está disponible en este grupo');
+      }
+      openPlanModal(planId,Boolean(planId),group.group_id);
+    }
+
+    function renderClassroomPlans() {
+      const group=g65Group();
+      const host=document.getElementById('g65-planning-list');
+      const canCreate=Boolean(group && getActiveCycleGroups().some(row=>row.group_id===group.group_id));
+      document.getElementById('g65-create-plan').hidden=!canCreate;
+      const plans=group?sortPlansByDate(localData.plans.filter(plan=>plan.group_id===group.group_id)):[];
+      if (!plans.length) {
+        host.innerHTML='<p class="rounded-2xl border bg-white p-5 text-sm">Aún no hay planeaciones registradas para este grupo.</p>';
+        return;
+      }
+      const expanded=new Set(Array.from(host.querySelectorAll('details[open]'),item=>item.dataset.classroomPlan));
+      const fields=[['Contenido / PDA','content_pda'],['Inicio','opening'],['Desarrollo','development'],['Cierre','closing'],
+        ['Recursos','resources'],['Evidencia / producto esperado','evidence']];
+      host.innerHTML=plans.map(plan=>{
+        const id=escapeHTML(plan.plan_id);
+        const activity=localData.activities.find(row=>row.activity_id===plan.activity_id && row.group_id===group.group_id);
+        const content=fields.map(([label,field])=>plan[field]?'<section><h4 class="text-sm font-bold">'+label+
+          '</h4><p class="whitespace-pre-wrap break-words text-sm">'+escapeHTML(plan[field])+'</p></section>':'').join('');
+        const heading=escapeHTML(plan.title||'Planeación');
+        const meta=escapeHTML([planDateRangeLabel(plan),plan.trimester||'Sin periodo',normalizePlanStatus(plan.status)].join(' · '));
+        return '<details class="rounded-2xl border border-[#d9e1da] bg-white p-4" data-classroom-plan="'+id+'"'+(expanded.has(plan.plan_id)?' open':'')+'>'+
+          '<summary class="cursor-pointer font-bold"><span>'+heading+'</span> <small class="font-normal text-[#66767a]">'+meta+'</small></summary>'+
+          '<div class="mt-3 space-y-3">'+(content||'<p class="text-sm">Planeación sin contenido adicional.</p>')+
+          (activity?'<p class="text-sm"><strong>Actividad vinculada</strong> · '+escapeHTML(activity.activity_name||activity.title||'Actividad')+'</p>':'')+
+          (canCreate?'<button type="button" class="rounded-lg border px-3 py-2 text-sm font-bold no-print" data-plan-reuse="'+id+'" onclick="openClassroomPlan(this.dataset.planReuse)">Reutilizar</button>':'')+
+          '</div></details>';
+      }).join('');
+    }
+
     function renderPlans() {
       const container=document.getElementById('plans-container'); if(!container) return;
       const gf=document.getElementById('plan-filter-group');
-      if(gf){ const prior=gf.value; gf.innerHTML='<option value="">Todos los grupos</option>'+localData.groups.map(g=>`<option value="${g.group_id}">${escapeHTML(`${formatGradeDisplay(g.grade,g.group_name)} · ${g.subject||''}`)}</option>`).join(''); gf.value=prior; }
+      if (gf) {
+        const prior=gf.value;
+        renderSelectOptions(gf,[['','Todos los grupos'],...localData.groups.map(group=>[group.group_id,planGroupLabel(group)])]);
+        gf.value=prior;
+      }
       const groupId=gf?gf.value:''; const tri=(document.getElementById('plan-filter-trimester')||{}).value||''; const status=(document.getElementById('plan-filter-status')||{}).value||''; const date=(document.getElementById('plan-filter-date')||{}).value||''; const q=((document.getElementById('plan-filter-search')||{}).value||'').trim().toLowerCase();
       let plans=localData.plans.filter(p=>!groupId||p.group_id===groupId).filter(p=>!tri||(p.trimester||'')===tri).filter(p=>!status||normalizePlanStatus(p.status)===status).filter(p=>!date||((p.start_date||p.plan_date||'')<=date && (p.end_date||p.start_date||p.plan_date||'')>=date)).filter(p=>!q||[p.title,p.content_pda,p.evidence,p.resources].some(v=>(v||'').toLowerCase().includes(q)));
-      plans.sort((a,b)=>((b.start_date||b.plan_date||'').localeCompare(a.start_date||a.plan_date||'')) || ((b.updated_at||b.created_at||'').localeCompare(a.updated_at||a.created_at||'')));
+      sortPlansByDate(plans);
       const summary=document.getElementById('plans-summary'); if(summary){ const published=plans.filter(p=>normalizePlanStatus(p.status)==='Publicado').length, drafts=plans.filter(p=>normalizePlanStatus(p.status)==='Borrador').length, linked=plans.filter(p=>p.activity_id).length; summary.innerHTML=[[plans.length,'Planeaciones'],[published,'Publicadas'],[drafts,'Borradores'],[linked,'Con actividad']].map(([n,l])=>`<div class="bg-white rounded-2xl border border-[#d9e1da] p-4"><p class="serif text-2xl font-bold text-[#145b4b]">${n}</p><p class="text-xs font-bold text-[#66767a]">${l}</p></div>`).join(''); }
       if(!plans.length){ container.innerHTML='<div class="lg:col-span-2 bg-white rounded-2xl border border-[#d9e1da] p-7 text-center text-[#66767a]">No hay planeaciones que coincidan con los filtros.</div>'; return; }
       container.innerHTML=plans.map(p=>{
         const group=localData.groups.find(g=>g.group_id===p.group_id), school=localData.schools.find(s=>s.school_id===(p.school_id||(group&&group.school_id))), act=p.activity_id?localData.activities.find(a=>a.activity_id===p.activity_id):null;
-        const dates=[p.start_date||p.plan_date,p.end_date].filter(Boolean); const dateText=dates.length?(dates[0]===dates[1]||dates.length===1?formatLocalDateDisplay(dates[0]):`${formatLocalDateDisplay(dates[0])} – ${formatLocalDateDisplay(dates[1])}`):'Sin fecha';
+        const dateText=planDateRangeLabel(p);
         return `<article class="bg-white rounded-3xl border border-[#d9e1da] p-5">
           <div class="flex flex-wrap justify-between gap-2 mb-2"><div class="flex flex-wrap gap-2"><span class="text-xs font-bold px-2.5 py-1 rounded-full ${planStatusBadge(p.status)}">${escapeHTML(normalizePlanStatus(p.status))}</span><span class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#eef5ef] text-[#145b4b]">${escapeHTML(p.trimester||'Sin periodo')}</span></div><span class="text-xs text-[#66767a] font-semibold">${escapeHTML(dateText)}</span></div>
           <h3 class="serif text-xl font-bold text-[#172226]">${escapeHTML(p.title||'Planeación')}</h3>
-          <p class="text-xs text-[#66767a] mt-1">${escapeHTML(group?`${formatGradeDisplay(group.grade,group.group_name)} · ${group.subject||''}`:'Grupo no disponible')}${school?` · ${escapeHTML(school.school_name||school.name||'')}`:''}</p>
+          <p class="text-xs text-[#66767a] mt-1">${escapeHTML(group?formatGroupLabelWithShift(group,school):'Grupo no disponible')}</p>
           ${p.content_pda?`<div class="mt-4 rounded-xl bg-[#f7f9f7] p-3"><p class="text-xs font-bold uppercase text-[#66767a]">Contenido / PDA</p><p class="text-sm mt-1 whitespace-pre-wrap">${escapeHTML(p.content_pda)}</p></div>`:''}
           <div class="grid sm:grid-cols-3 gap-2 mt-3 text-sm">${[['Inicio',p.opening],['Desarrollo',p.development],['Cierre',p.closing]].map(([l,v])=>`<div class="rounded-xl border border-[#e3e8e3] p-3"><p class="text-xs font-bold text-[#145b4b] uppercase">${l}</p><p class="mt-1 text-[#47565a] whitespace-pre-wrap line-clamp-4">${escapeHTML(v||'Sin registro')}</p></div>`).join('')}</div>
           <div class="mt-3 text-xs text-[#66767a] space-y-1">${p.resources?`<p><strong>Recursos:</strong> ${escapeHTML(p.resources)}</p>`:''}${p.evidence?`<p><strong>Evidencia:</strong> ${escapeHTML(p.evidence)}</p>`:''}${act?`<p><strong>Actividad vinculada:</strong> ${escapeHTML(act.title||'Actividad')}</p>`:''}</div>
-          <div class="flex flex-wrap justify-end gap-2 mt-4 pt-3 border-t border-[#d9e1da]"><button class="text-xs font-bold text-[#145b4b] border border-[#145b4b] rounded-lg px-3 py-2" onclick="openPlanModal('${p.plan_id}')">Editar</button>${normalizePlanStatus(p.status)!=='Archivado'?`<button class="text-xs font-bold text-slate-600 border border-slate-300 rounded-lg px-3 py-2" onclick="archivePlan('${p.plan_id}')">Archivar</button>`:''}<button class="text-xs font-bold text-red-600 border border-red-200 rounded-lg px-3 py-2" onclick="deletePlan('${p.plan_id}')">Eliminar</button></div>
+          <div class="flex flex-wrap justify-end gap-2 mt-4 pt-3 border-t border-[#d9e1da]"><button class="text-xs font-bold text-[#145b4b] border border-[#145b4b] rounded-lg px-3 py-2" onclick="openPlanModal('${p.plan_id}')">Editar</button><button type="button" class="text-xs font-bold text-[#145b4b] border border-[#145b4b] rounded-lg px-3 py-2" data-plan-reuse="${escapeHTML(p.plan_id)}" onclick="openPlanModal(this.dataset.planReuse,true)">Reutilizar</button>${normalizePlanStatus(p.status)!=='Archivado'?`<button class="text-xs font-bold text-slate-600 border border-slate-300 rounded-lg px-3 py-2" onclick="archivePlan('${p.plan_id}')">Archivar</button>`:''}<button class="text-xs font-bold text-red-600 border border-red-200 rounded-lg px-3 py-2" onclick="deletePlan('${p.plan_id}')">Eliminar</button></div>
         </article>`;
       }).join(''); lucide.createIcons();
     }
@@ -18005,9 +18179,9 @@ async function toggleHighContrast(enabled) {
       googleDriveBusy=!!busy;
       const comparison=document.getElementById('drive-data-comparison');
       if(busy&&comparison) comparison.hidden=true;
-      ['backup-compare-btn','drive-connect-btn','drive-check-btn','drive-compare-btn','drive-upload-btn','drive-download-btn','drive-disconnect-btn'].forEach(id=>{
+      ['backup-compare-btn','recovery-copy-compare','drive-connect-btn','drive-check-btn','drive-compare-btn','drive-upload-btn','drive-download-btn','drive-disconnect-btn'].forEach(id=>{
         const el=document.getElementById(id); if(!el)return;
-        if(id==='drive-connect-btn'||id==='backup-compare-btn') el.disabled=googleDriveBusy;
+        if(['drive-connect-btn','backup-compare-btn','recovery-copy-compare'].includes(id)) el.disabled=googleDriveBusy;
         else el.disabled=googleDriveBusy||!googleDriveAccessToken;
       });
     }
@@ -18439,13 +18613,17 @@ async function toggleHighContrast(enabled) {
     async function checkDriveRecoveryAfterReload() {
       const status = document.getElementById('drive-recovery-status');
       const download = document.getElementById('drive-recovery-download');
-      if (!status || !download) return;
+      const review=document.getElementById('recovery-copy-review');
+      const compare=document.getElementById('recovery-copy-compare');
+      if (!status || !download || !review || !compare) return;
       try {
         const record=await readLatestRecoveryCopy();
         if (!record) return;
         const source=record.source==='json'?'JSON':'Drive';
         status.textContent='Copia local anterior a la restauración desde '+source+' guardada el '+driveFormatDate(record.createdAt)+'.';
-        download.hidden = false;
+        download.hidden=false;
+        review.hidden=false;
+        compare.hidden=false;
         if (record.state === 'staged') {
           status.textContent += ' La restauración quedó sin un comprobante de finalización.';
           return;
@@ -18480,12 +18658,46 @@ async function toggleHighContrast(enabled) {
       }
     }
 
+    async function readVerifiedRecoveryCopy() {
+      const record=await readLatestRecoveryCopy();
+      if (!record || await driveRecoveryDigest(JSON.stringify(record.backup))!==record.copyDigest) {
+        throw Error('La copia local no se pudo comprobar.');
+      }
+      return record;
+    }
+
+    function comparePreviousRecoveryCopy() {
+      const button=document.getElementById('recovery-copy-compare');
+      if (button.hidden || button.disabled || g124RestoreBusy || document.getElementById('recovery-copy-review').disabled) return;
+      return runBackupComparison('anterior',async()=>{
+        const {backup,createdAt}=await readVerifiedRecoveryCopy();
+        const validation=validateBackupObject(backup);
+        if (!validation.ok) throw Error(validation.message);
+        return {backup,backupDate:createdAt};
+      });
+    }
+
+    async function reviewPreviousRecoveryCopy() {
+      const button=document.getElementById('recovery-copy-review');
+      if (button.hidden || button.disabled || g124RestoreBusy || googleDriveBusy) return;
+      button.disabled=true;
+      try {
+        const {backup}=await readVerifiedRecoveryCopy();
+        const validation=validateBackupObject(backup);
+        if (!validation.ok) throw Error(validation.message);
+        if (g124RestoreBusy || googleDriveBusy) throw Error('Espera a que termine la operación actual.');
+        pendingRestoreJSON=backup;
+        await showRestoreConfirmationModal(backup);
+      } catch (error) {
+        showToast(error.message||'No se pudo abrir la copia anterior.');
+      } finally {
+        button.disabled=false;
+      }
+    }
+
     async function downloadDriveRecoveryCopy() {
       try {
-        const record=await readLatestRecoveryCopy();
-        if (!record || await driveRecoveryDigest(JSON.stringify(record.backup)) !== record.copyDigest) {
-          throw Error('La copia local no se pudo comprobar.');
-        }
+        const record=await readVerifiedRecoveryCopy();
         downloadBackupObject(record.backup,'respaldo_antes_de_restaurar_'+(record.source==='json'?'JSON':'Drive'));
       } catch (error) {
         showToast(error.message || 'No se pudo descargar la copia local de seguridad.');
@@ -18649,12 +18861,19 @@ function driveDifferenceDetail(label,local,remote,kind) {
   return {kind,cells:[label,local,remote,status]};
 }
 
-function downloadDriveDifferenceCSV(label,rows,{backupDate,comparedAt,filterLabel,source}) {
+function backupComparisonSourceLabel(source) {
+  if (source==='drive') return 'Google Drive';
+  if (source==='anterior') return 'Copia anterior a la restauración';
+  return 'Archivo JSON';
+}
+
+function downloadDriveDifferenceCSV(label,rows,{backupDate,comparedAt,filterLabel,source,searchQuery=''}) {
   const filename='diferencias_'+source+'_'+normalizeStudentName(label).replace(/[^\p{L}\p{N}]+/gu,'_')+'_'+
     getLocalDateISO(new Date(comparedAt))+'.csv';
   const data=[
     ['Comparación de respaldo de Mi Control Docente'],['Módulo',label],['Tipo de diferencia',filterLabel],
-    ['Origen del respaldo',source==='drive'?'Google Drive':'Archivo JSON'],['Fecha del respaldo',driveFormatDate(backupDate)],
+    ...(searchQuery?[['Búsqueda',searchQuery]]:[]),
+    ['Origen del respaldo',backupComparisonSourceLabel(source)],['Fecha del respaldo',driveFormatDate(backupDate)],
     ['Comparación realizada',driveFormatDate(comparedAt)],['Diferencias',rows.length],[],['Registro','Este equipo','Respaldo','Comparación'],...rows
   ];
   downloadCSV(filename,data.map(row=>row.map(g140CsvCell)));
@@ -18667,7 +18886,10 @@ function openDriveDifferenceDetails(label,rows,review,comparison){
   const more=document.getElementById('drive-difference-more');
   const exporter=document.getElementById('drive-difference-export');
   const filter=document.getElementById('drive-difference-filter');
+  const search=document.getElementById('drive-difference-search');
+  const searchIndex=rows.map(row=>normalizeStudentName(row.cells.slice(0,3).join(' ')));
   filter.value='';
+  search.value='';
   let matches=[];
   const button=document.getElementById('drive-difference-review');
   const status=document.getElementById('drive-difference-review-status');
@@ -18692,24 +18914,28 @@ function openDriveDifferenceDetails(label,rows,review,comparison){
     shown=Math.min(shown+50,matches.length);
     document.getElementById('drive-difference-count').textContent=matches.length
       ? shown+' de '+matches.length+' diferencias.'
-      : 'No hay diferencias de este tipo.';
+      : 'No hay diferencias que coincidan con la consulta.';
     more.hidden=shown===matches.length;
     if(more.hidden&&document.activeElement===more) heading.focus();
   }
-  filter.onchange=()=>{
-    matches=filter.value?rows.filter(row=>row.kind===filter.value):rows;
+  function applyFilters(){
+    const terms=normalizeStudentName(search.value).split(/\s+/).filter(Boolean);
+    matches=rows.filter((row,index)=>(!filter.value||row.kind===filter.value) && terms.every(term=>searchIndex[index].includes(term)));
     shown=0;
     body.replaceChildren();
     exporter.hidden=!matches.length;
     appendPage();
-  };
+  }
+  filter.onchange=applyFilters;
+  search.oninput=applyFilters;
   exporter.onclick=()=>{
     if (!matches.length || panel.hidden || document.getElementById('drive-data-comparison').hidden) return;
-    downloadDriveDifferenceCSV(label,matches.map(row=>row.cells),{...comparison,filterLabel:filter.selectedOptions[0].textContent});
+    downloadDriveDifferenceCSV(label,matches.map(row=>row.cells),{...comparison,
+      filterLabel:filter.selectedOptions[0].textContent,searchQuery:search.value.trim()});
   };
   more.onclick=appendPage;
   panel.hidden=false;
-  filter.onchange();
+  applyFilters();
   heading.focus();
 }
 
@@ -18811,7 +19037,7 @@ function driveDataComparison(snapshot,records){
 function downloadDriveComparisonSummary(compared,missing,{backupDate,comparedAt,source}) {
   const rows=[
     ['Resumen de comparación de respaldo de Mi Control Docente'],
-    ['Origen del respaldo',source==='drive'?'Google Drive':'Archivo JSON'],['Fecha del respaldo',driveFormatDate(backupDate)],
+    ['Origen del respaldo',backupComparisonSourceLabel(source)],['Fecha del respaldo',driveFormatDate(backupDate)],
     ['Comparación realizada',driveFormatDate(comparedAt)],[],
     ['Módulo','Solo en este equipo','Solo en el respaldo','Datos distintos','Resultado']
   ];
@@ -18870,11 +19096,12 @@ async function runBackupComparison(source,readBackup) {
   document.getElementById('drive-difference-more').onclick=null;
   document.getElementById('drive-difference-export').onclick=null;
   document.getElementById('drive-difference-filter').onchange=null;
+  document.getElementById('drive-difference-search').oninput=null;
   document.getElementById('drive-difference-review').onclick=null;
   body.replaceChildren();
-  const sourceLabel=source==='drive'?'Google Drive':'Archivo JSON';
+  const sourceLabel=backupComparisonSourceLabel(source);
   status.textContent='Comparando los datos guardados de este equipo con el respaldo…';
-  if (source==='json') status.focus();
+  if (source!=='drive') status.focus();
   try {
     const {backup,backupDate,drive}=await readBackup();
     const snapshot=await g124Snapshot();
@@ -18916,7 +19143,8 @@ async function runBackupComparison(source,readBackup) {
       if (!panel.hidden && isCurrent()) downloadDriveComparisonSummary(compared,missing,comparison);
     };
     exporter.hidden=false;
-    if (source==='json') {
+    if (source!=='drive') {
+      restorePreview.textContent=source==='anterior'?'Revisar restauración de esta copia':'Revisar restauración de este JSON';
       const openPreview=async()=>{
         if (panel.hidden || googleDriveBusy || g124RestoreBusy || restorePreview.disabled || restorePreview.onclick!==openPreview) return;
         restorePreview.disabled=true;
