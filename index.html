@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G472 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G473 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -3662,7 +3662,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
         <div class="grid sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Planeación vinculada <span class="font-normal normal-case">(opcional)</span></label>
-            <select id="journal-plan-id" class="w-full rounded-xl border border-[#c7d3c8] p-2.5 text-sm">
+            <select id="journal-plan-id" class="w-full rounded-xl border border-[#c7d3c8] p-2.5 text-sm" onchange="refreshJournalPlanQuickFill()">
               <option value="">Sin vincular</option>
             </select>
           </div>
@@ -3673,6 +3673,19 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
             </select>
           </div>
         </div>
+        <fieldset id="journal-plan-quick-fill" class="rounded-xl border border-[#c7d3c8] p-3" hidden>
+          <legend class="px-1 text-sm font-bold">Llenar desde la planeación</legend>
+          <p class="mb-2 text-xs text-[#66767a]">Marca los momentos que sí realizaste. El tema se completa si está vacío y el PDA se agrega a la nota adicional.</p>
+          <div class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+            <label><input type="checkbox" data-journal-plan-field="title"> Tema</label>
+            <label><input type="checkbox" data-journal-plan-field="content_pda"> Contenido / PDA</label>
+            <label><input type="checkbox" data-journal-plan-field="opening"> Inicio</label>
+            <label><input type="checkbox" data-journal-plan-field="development"> Desarrollo</label>
+            <label><input type="checkbox" data-journal-plan-field="closing"> Cierre</label>
+          </div>
+          <button type="button" class="mt-3 rounded-lg border px-3 py-2 text-sm font-bold" onclick="fillJournalFromPlan()">Agregar a la bitácora</button>
+          <p id="journal-plan-quick-status" class="mt-2 text-xs" role="status"></p>
+        </fieldset>
         <textarea id="journal-activities" rows="3" maxlength="1600" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm" placeholder="Actividades realizadas"></textarea>
         <div class="grid sm:grid-cols-2 gap-3">
           <textarea id="journal-incidents" rows="3" maxlength="1200" class="rounded-xl border border-[#c7d3c8] p-3 text-sm" placeholder="Incidencias relevantes"></textarea>
@@ -12378,26 +12391,90 @@ function renderSchedule() {
       return activity?.activity_name || activity?.title || activity?.activity_code || 'Actividad';
     }
 
-    function populateJournalLinkOptions(preferredPlanId='', preferredActivityId='') {
+    const journalPlanQuickFields={
+      title:{input:'journal-topic',label:'Tema'},
+      content_pda:{input:'journal-notes',label:'Contenido / PDA'},
+      opening:{input:'journal-activities',label:'Inicio'},
+      development:{input:'journal-activities',label:'Desarrollo'},
+      closing:{input:'journal-activities',label:'Cierre'}
+    };
+
+    function journalQuickPlan() {
+      const id=document.getElementById('journal-plan-id').value;
+      const groupId=document.getElementById('journal-group').value;
+      if (!id || !groupId) return null;
+      return localData.plans.find(plan=>plan.plan_id===id && plan.group_id===groupId && normalizePlanStatus(plan.status)!=='Archivado');
+    }
+
+    function journalQuickPlanText(plan,field) {
+      const value=field==='title'?plan?.title||plan?.theme:plan?.[field];
+      return String(value??'').trim();
+    }
+
+    function refreshJournalPlanQuickFill() {
+      const plan=journalQuickPlan();
+      const panel=document.getElementById('journal-plan-quick-fill');
+      panel.hidden=!plan;
+      document.getElementById('journal-plan-quick-status').textContent='';
+      for (const check of panel.querySelectorAll('[data-journal-plan-field]')) {
+        const field=check.dataset.journalPlanField;
+        check.disabled=!journalQuickPlanText(plan,field);
+        check.checked=!check.disabled && field==='title' && !document.getElementById('journal-topic').value.trim();
+      }
+    }
+
+    function fillJournalFromPlan() {
+      const plan=journalQuickPlan();
+      if (!plan) return;
+      const status=document.getElementById('journal-plan-quick-status');
+      const selected=document.querySelectorAll('#journal-plan-quick-fill [data-journal-plan-field]:checked:not(:disabled)');
+      if (!selected.length) {status.textContent='Marca al menos una casilla.';return;}
+      const added=[], preserved=[], tooLong=[];
+      for (const check of selected) {
+        const field=check.dataset.journalPlanField;
+        const {input,label}=journalPlanQuickFields[field];
+        const control=document.getElementById(input);
+        const text=journalQuickPlanText(plan,field);
+        if (!text) continue;
+        const existing=control.value.trim();
+        const block=field==='title'?text:label+': '+text;
+        if ((field==='title' && existing) || (field!=='title' && existing.includes(block))) {
+          preserved.push(label);
+          continue;
+        }
+        const value=existing?control.value+'\n\n'+block:block;
+        if (control.maxLength>=0 && value.length>control.maxLength) {tooLong.push(label);continue;}
+        control.value=value;
+        added.push(label);
+      }
+      status.textContent=[
+        added.length?'Agregado: '+added.join(', ')+'.':'',
+        preserved.length?'Ya escrito: '+preserved.join(', ')+'.':'',
+        tooLong.length?'Supera el espacio disponible: '+tooLong.join(', ')+'. Puedes resumirlo en la bitácora.':''
+      ].filter(Boolean).join(' ');
+    }
+
+    function populateJournalLinkOptions(preferredPlanId, preferredActivityId) {
       const groupId=document.getElementById('journal-group')?.value||'';
       const planSelect=document.getElementById('journal-plan-id');
       const activitySelect=document.getElementById('journal-activity-id');
       if(planSelect){
-        const current=preferredPlanId||planSelect.value||'';
+        const current=preferredPlanId??planSelect.value;
         const plans=(localData.plans||[])
           .filter(p=>p.group_id===groupId && normalizePlanStatus(p.status)!=='Archivado')
           .sort((a,b)=>(b.start_date||b.plan_date||'').localeCompare(a.start_date||a.plan_date||''));
-        planSelect.innerHTML='<option value="">Sin vincular</option>'+plans.map(p=>`<option value="${escapeHTML(p.plan_id)}">${escapeHTML(getJournalPlanLabel(p))}${p.trimester?' · '+escapeHTML(p.trimester):''}</option>`).join('');
+        planSelect.innerHTML='<option value="">Sin vincular</option>'+plans.map(p=>`<option value="${escapeHTML(p.plan_id)}">${escapeHTML(getJournalPlanLabel(p)+' · '+planDateRangeLabel(p))}${p.trimester?' · '+escapeHTML(p.trimester):''}</option>`).join('');
         if(plans.some(p=>p.plan_id===current)) planSelect.value=current;
       }
       if(activitySelect){
-        const current=preferredActivityId||activitySelect.value||'';
+        const current=preferredActivityId??activitySelect.value;
         const acts=(localData.activities||[])
           .filter(a=>a.group_id===groupId && (a.status||'ACTIVE')==='ACTIVE')
           .sort((a,b)=>(b.activity_date||b.due_date||'').localeCompare(a.activity_date||a.due_date||''));
         activitySelect.innerHTML='<option value="">Sin vincular</option>'+acts.map(a=>`<option value="${escapeHTML(a.activity_id)}">${escapeHTML(a.activity_code?`${a.activity_code} · ${getJournalActivityLabel(a)}`:getJournalActivityLabel(a))}${a.trimester?' · '+escapeHTML(a.trimester):''}</option>`).join('');
         if(acts.some(a=>a.activity_id===current)) activitySelect.value=current;
       }
+      refreshJournalPlanQuickFill();
     }
 
     function renderJournalScheduleContext(scheduleId='') {
