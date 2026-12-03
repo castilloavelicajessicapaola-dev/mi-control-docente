@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G473 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G474 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -3688,8 +3688,38 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
         </fieldset>
         <textarea id="journal-activities" rows="3" maxlength="1600" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm" placeholder="Actividades realizadas"></textarea>
         <div class="grid sm:grid-cols-2 gap-3">
-          <textarea id="journal-incidents" rows="3" maxlength="1200" class="rounded-xl border border-[#c7d3c8] p-3 text-sm" placeholder="Incidencias relevantes"></textarea>
-          <textarea id="journal-agreements" rows="3" maxlength="1200" class="rounded-xl border border-[#c7d3c8] p-3 text-sm" placeholder="Acuerdos / ajustes"></textarea>
+          <div class="min-w-0 space-y-2">
+            <label for="journal-incidents-preset" class="block text-sm font-semibold">Incidencias relevantes</label>
+            <select id="journal-incidents-preset" onchange="addJournalPreset(this)" data-journal-target="journal-incidents" class="w-full rounded-xl border border-[#c7d3c8] px-3 py-2 text-sm">
+              <option value="">Seleccionar una incidencia</option>
+              <option>Sin incidencias</option>
+              <option>Interrupción de la clase</option>
+              <option>Falta de materiales</option>
+              <option>Falla de equipo o de conexión</option>
+              <option>Llegadas tardías</option>
+              <option>Dificultad para seguir las instrucciones</option>
+              <option>Situación de convivencia</option>
+              <option>Actividad inconclusa</option>
+              <option value="other">Otra incidencia (escribir)</option>
+            </select>
+            <textarea id="journal-incidents" rows="3" maxlength="1200" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm" aria-label="Incidencias relevantes" placeholder="Describe la situación o agrega detalles"></textarea>
+          </div>
+          <div class="min-w-0 space-y-2">
+            <label for="journal-agreements-preset" class="block text-sm font-semibold">Acuerdos / ajustes</label>
+            <select id="journal-agreements-preset" onchange="addJournalPreset(this)" data-journal-target="journal-agreements" class="w-full rounded-xl border border-[#c7d3c8] px-3 py-2 text-sm">
+              <option value="">Seleccionar un acuerdo</option>
+              <option>Retomar la actividad en la próxima sesión</option>
+              <option>Dar tiempo adicional para la entrega</option>
+              <option>Repasar las instrucciones</option>
+              <option>Ajustar la actividad o los materiales</option>
+              <option>Reorganizar los equipos</option>
+              <option>Dar seguimiento individual</option>
+              <option>Reforzar los acuerdos de convivencia</option>
+              <option>Dar seguimiento con tutoría o prefectura</option>
+              <option value="other">Otro acuerdo (escribir)</option>
+            </select>
+            <textarea id="journal-agreements" rows="3" maxlength="1200" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm" aria-label="Acuerdos / ajustes" placeholder="Escribe el acuerdo o agrega detalles"></textarea>
+          </div>
         </div>
         <textarea id="journal-pending" rows="2" maxlength="1000" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm" placeholder="Pendientes para la próxima sesión"></textarea>
         <textarea id="journal-notes" rows="2" maxlength="1000" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm" placeholder="Nota breve adicional"></textarea>
@@ -12516,6 +12546,29 @@ function renderSchedule() {
         topic:'',
         session_type:'REGULAR'
       });
+    }
+
+    function addJournalPreset(select) {
+      const choice = select.value;
+      select.value = '';
+      if (!choice) return;
+      const details = document.getElementById(select.dataset.journalTarget);
+      if (choice === 'other') {
+        details.focus();
+        details.setSelectionRange(details.value.length, details.value.length);
+        return;
+      }
+      const entries = details.value.split(/\r?\n/).map(line => line.trim());
+      if (entries.includes(choice)) {
+        showToast('Esta opción ya está incluida');
+        return;
+      }
+      const value = details.value.trim() ? details.value.trimEnd() + '\n' + choice : choice;
+      if (value.length > details.maxLength) {
+        showToast('Se alcanzó el límite del campo. Puedes resumir el texto para agregar más.');
+        return;
+      }
+      details.value = value;
     }
 
     function openJournalModal(id='', prefill={}) {
