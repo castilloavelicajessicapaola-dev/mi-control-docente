@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G466 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G467 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -3172,6 +3172,10 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
                 <strong>Restauración segura:</strong> puedes combinar datos sin sobrescribir IDs existentes o reemplazar toda la base. Antes de reemplazar, la app descarga automáticamente un respaldo de seguridad de los datos actuales.
               </div>
 
+              <div class="space-y-2">
+                <p id="drive-recovery-status" role="status" class="text-xs text-[#44565a]">Consulta aquí la copia anterior a una restauración desde JSON o Drive.</p>
+                <button type="button" id="drive-recovery-download" class="px-4 py-2 rounded-xl border border-[#c7d3c8] text-sm font-bold" onclick="downloadDriveRecoveryCopy()" hidden>Descargar copia anterior a la restauración</button>
+              </div>
               <section id="g128-reconcile-card"><h4>Comparar respaldos entre dispositivos</h4><p>Compara grupos, horarios y actividades del respaldo. Revisa asistencias y calificaciones antes de actualizar registros locales. La conciliación es manual; no mantiene una sincronización automática.</p><label class="g128-file">Elegir respaldo para comparar<input id="g128-file" type="file" accept=".json,application/json" onchange="g128ReadFile(event)"></label><button type="button" onclick="g128UndoLast()">Deshacer última conciliación</button><div id="g359-paused-card" hidden><p>Puedes retomar la comparación y sus marcas mientras esta pestaña siga abierta.</p><button id="g359-resume" type="button" onclick="g359Resume()">Reanudar comparación</button></div><p id="g128-card-status" role="status"></p><section id="g128-undo-issues" class="g188-quick-help" aria-label="Registros bloqueados" hidden></section><details id="g128-receipts" ontoggle="g128ToggleReceipts(this)">
   <summary>Historial de recuperaciones</summary>
   <div class="g128-toolbar">
@@ -3242,8 +3246,6 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
                   </section>
                   <p class="mt-2">La comparación utiliza los datos guardados de cada módulo que se muestra, incluidas las calificaciones de Secretaría.</p>
                 </section>
-                <p id="drive-recovery-status" role="status" class="text-xs text-[#44565a]">Al restaurar desde Drive se guarda una copia de seguridad en este navegador.</p>
-                <button type="button" id="drive-recovery-download" class="px-4 py-2 rounded-xl border border-[#c7d3c8] text-sm font-bold" onclick="downloadDriveRecoveryCopy()" hidden>Descargar copia anterior a la restauración</button>
                 <div class="flex flex-wrap gap-2">
                   <button type="button" id="drive-connect-btn" class="px-4 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-bold" onclick="connectGoogleDrive()">Conectar Google Drive</button>
                   <button type="button" id="drive-check-btn" class="px-4 py-2.5 rounded-xl border border-blue-300 text-blue-800 text-sm font-bold disabled:opacity-40" onclick="refreshDriveRemoteMetadata(true)" disabled>Comprobar Drive</button>
@@ -18377,21 +18379,24 @@ async function toggleHighContrast(enabled) {
       return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
     }
 
-    function driveAcademicSignature(snapshot) {
+    function driveAcademicSignature(snapshot,includeSecretariat=false) {
       const entries = Object.entries(snapshot).filter(([name]) => name !== 'settings');
       const classroom = (snapshot.settings || []).filter(({key}) =>
         key.startsWith('g116_classroom_') || key.startsWith('g122_seating::') ||
-        key.startsWith('group_order::') || key.startsWith('activity_order::'));
+        key.startsWith('group_order::') || key.startsWith('activity_order::') ||
+        (includeSecretariat && key.startsWith('secretariat_grades::')));
       return g124StateSignature(Object.fromEntries([...entries, ['classroom', classroom]]));
     }
 
-    async function stageDriveRecoveryCopy(backup, expected) {
+    async function stageDriveRecoveryCopy(backup, expected, source) {
       const validation = validateBackupObject(backup);
       if (!validation.ok) throw Error('No se pudo verificar la copia de seguridad local. ' + validation.message);
       const record = {
         backup,
         copyDigest: await driveRecoveryDigest(JSON.stringify(backup)),
-        expectedDigest: await driveRecoveryDigest(driveAcademicSignature(expected)),
+        expectedDigest: await driveRecoveryDigest(driveAcademicSignature(expected,true)),
+        source,
+        signatureVersion: 2,
         createdAt: new Date().toISOString(),
         state: 'staged'
       };
@@ -18402,11 +18407,16 @@ async function toggleHighContrast(enabled) {
       return record;
     }
 
-    async function restoreDriveWithLocalCopy(backup, prepared, mode, snapshot, expected) {
-      if (!navigator.locks) throw Error('Abre la app en un navegador compatible para proteger la copia local.');
+    async function restoreWithLocalCopy(backup, prepared, mode, snapshot, expected, source) {
+      if (!navigator.locks || !globalThis.crypto?.subtle) {
+        if (source==='drive') throw Error('Abre la app en un navegador compatible para proteger la copia local.');
+        downloadBackupObject(backup,'respaldo_antes_restaurar_G305');
+        return g124Restore(prepared,mode,snapshot);
+      }
       return navigator.locks.request('mi-control-docente-drive-restore', {ifAvailable:true}, async lock => {
-        if (!lock) throw Error('Hay una restauración desde Drive abierta en otra pestaña.');
-        const copy = await stageDriveRecoveryCopy(backup, expected);
+        if (!lock) throw Error('Hay una restauración abierta en otra pestaña.');
+        const copy = await stageDriveRecoveryCopy(backup, expected, source);
+        if (source==='json') downloadBackupObject(backup,'respaldo_antes_restaurar_G305');
         const result = await g124Restore(prepared, mode, snapshot);
         try {
           await driveRecoveryStore('readwrite', store => {
@@ -18421,14 +18431,20 @@ async function toggleHighContrast(enabled) {
       });
     }
 
+    async function readLatestRecoveryCopy() {
+      const copies=await driveRecoveryStore('readonly', store=>store.getAll());
+      return copies.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+    }
+
     async function checkDriveRecoveryAfterReload() {
       const status = document.getElementById('drive-recovery-status');
       const download = document.getElementById('drive-recovery-download');
       if (!status || !download) return;
       try {
-        const record = await driveRecoveryStore('readonly', store => store.get('latest')) || await driveRecoveryStore('readonly', store => store.get('pending'));
+        const record=await readLatestRecoveryCopy();
         if (!record) return;
-        status.textContent = 'Copia local anterior a la restauración guardada el ' + driveFormatDate(record.createdAt) + '.';
+        const source=record.source==='json'?'JSON':'Drive';
+        status.textContent='Copia local anterior a la restauración desde '+source+' guardada el '+driveFormatDate(record.createdAt)+'.';
         download.hidden = false;
         if (record.state === 'staged') {
           status.textContent += ' La restauración quedó sin un comprobante de finalización.';
@@ -18444,11 +18460,11 @@ async function toggleHighContrast(enabled) {
         }
         if (record.state !== 'applied') return;
         const snapshot = await g124Snapshot();
-        const verified = await driveRecoveryDigest(driveAcademicSignature(snapshot)) === record.expectedDigest;
+        const verified = await driveRecoveryDigest(driveAcademicSignature(snapshot,record.signatureVersion===2)) === record.expectedDigest;
         status.textContent += verified
           ? ' Al recargar, los grupos y registros académicos coincidieron con el resultado previsto.'
           : ' Al recargar, los datos académicos difieren del resultado previsto. Revisa los registros.';
-        showToast(verified ? 'Restauración de Drive comprobada después de recargar.' : 'Revisa los registros restaurados desde Drive.');
+        showToast(verified?'Restauración desde '+source+' comprobada después de recargar.':'Revisa los registros restaurados desde '+source+'.');
         const state = verified ? 'verified' : 'different';
         if (navigator.locks) {
           await navigator.locks.request('mi-control-docente-drive-restore', {ifAvailable:true}, async lock => {
@@ -18466,11 +18482,11 @@ async function toggleHighContrast(enabled) {
 
     async function downloadDriveRecoveryCopy() {
       try {
-        const record = await driveRecoveryStore('readonly', store => store.get('latest')) || await driveRecoveryStore('readonly', store => store.get('pending'));
+        const record=await readLatestRecoveryCopy();
         if (!record || await driveRecoveryDigest(JSON.stringify(record.backup)) !== record.copyDigest) {
           throw Error('La copia local no se pudo comprobar.');
         }
-        downloadBackupObject(record.backup, 'respaldo_antes_de_restaurar_Drive');
+        downloadBackupObject(record.backup,'respaldo_antes_de_restaurar_'+(record.source==='json'?'JSON':'Drive'));
       } catch (error) {
         showToast(error.message || 'No se pudo descargar la copia local de seguridad.');
       }
@@ -20173,13 +20189,7 @@ confirmExecuteRestore=async function(){
     const plan=g124RestorePlan(prepared,snapshot,mode);
     if (mode==='replace' && !confirm('¿Reemplazar todos los datos locales con este archivo? Se preparará antes una copia de los datos actuales.')) return;
     const safetyCopy=g124Backup(snapshot);
-    let result;
-    if (context) {
-      result=await restoreDriveWithLocalCopy(safetyCopy,prepared,mode,snapshot,plan.next);
-    } else {
-      downloadBackupObject(safetyCopy,'respaldo_antes_restaurar_G305');
-      result=await g124Restore(prepared,mode,snapshot);
-    }
+    const result=await restoreWithLocalCopy(safetyCopy,prepared,mode,snapshot,plan.next,context?'drive':'json');
     pendingRestoreJSON=null;
     closeModal('modal-confirm-restore');
     showToast('Restauración verificada: '+result.totals.added+' registros incorporados; '+result.totals.kept+' conservados.');
