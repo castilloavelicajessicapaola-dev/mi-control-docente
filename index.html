@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G474 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G476 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -3647,8 +3647,8 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
       <form onsubmit="saveJournalEntry(event)" class="space-y-4">
         <input type="hidden" id="journal-id">
         <div class="grid sm:grid-cols-4 gap-3">
-          <input id="journal-date" type="date" required class="rounded-xl border border-[#c7d3c8] p-2.5 text-sm">
-          <select id="journal-group" required class="sm:col-span-2 rounded-xl border border-[#c7d3c8] p-2.5 text-sm" onchange="populateJournalLinkOptions()"></select>
+          <input id="journal-date" type="date" required onchange="renderPreviousJournalPending()" class="rounded-xl border border-[#c7d3c8] p-2.5 text-sm">
+          <select id="journal-group" required class="sm:col-span-2 rounded-xl border border-[#c7d3c8] p-2.5 text-sm" onchange="populateJournalLinkOptions(); renderPreviousJournalPending()"></select>
           <select id="journal-status" class="rounded-xl border border-[#c7d3c8] p-2.5 text-sm"><option value="FINAL">Final</option><option value="DRAFT">Borrador</option></select>
         </div>
         <div class="grid sm:grid-cols-2 gap-3">
@@ -3700,9 +3700,18 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               <option>Dificultad para seguir las instrucciones</option>
               <option>Situación de convivencia</option>
               <option>Actividad inconclusa</option>
+              <optgroup id="journal-incidents-favorites" label="Mis opciones" hidden></optgroup>
               <option value="other">Otra incidencia (escribir)</option>
             </select>
             <textarea id="journal-incidents" rows="3" maxlength="1200" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm" aria-label="Incidencias relevantes" placeholder="Describe la situación o agrega detalles"></textarea>
+            <details id="journal-incidents-favorite-panel" class="rounded-lg border border-[#c7d3c8] p-2 text-sm">
+              <summary class="cursor-pointer font-medium">Mis incidencias frecuentes</summary>
+              <div class="mt-2 flex flex-wrap gap-2">
+                <input id="journal-incidents-favorite-input" type="text" maxlength="120" aria-label="Nueva incidencia frecuente" placeholder="Nombre de la opción" class="min-w-0 flex-1 rounded-lg border border-[#c7d3c8] px-2 py-2" onkeydown="if(event.key==='Enter'){event.preventDefault();addJournalFavorite('journal-incidents');}">
+                <button type="button" class="rounded-lg border border-[#c7d3c8] px-3 py-2 font-semibold" onclick="addJournalFavorite('journal-incidents')">Guardar opción</button>
+              </div>
+              <ul id="journal-incidents-favorite-list" class="mt-2 space-y-1"></ul>
+            </details>
           </div>
           <div class="min-w-0 space-y-2">
             <label for="journal-agreements-preset" class="block text-sm font-semibold">Acuerdos / ajustes</label>
@@ -3716,11 +3725,26 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               <option>Dar seguimiento individual</option>
               <option>Reforzar los acuerdos de convivencia</option>
               <option>Dar seguimiento con tutoría o prefectura</option>
+              <optgroup id="journal-agreements-favorites" label="Mis opciones" hidden></optgroup>
               <option value="other">Otro acuerdo (escribir)</option>
             </select>
             <textarea id="journal-agreements" rows="3" maxlength="1200" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm" aria-label="Acuerdos / ajustes" placeholder="Escribe el acuerdo o agrega detalles"></textarea>
+            <details id="journal-agreements-favorite-panel" class="rounded-lg border border-[#c7d3c8] p-2 text-sm">
+              <summary class="cursor-pointer font-medium">Mis acuerdos frecuentes</summary>
+              <div class="mt-2 flex flex-wrap gap-2">
+                <input id="journal-agreements-favorite-input" type="text" maxlength="120" aria-label="Nuevo acuerdo frecuente" placeholder="Nombre de la opción" class="min-w-0 flex-1 rounded-lg border border-[#c7d3c8] px-2 py-2" onkeydown="if(event.key==='Enter'){event.preventDefault();addJournalFavorite('journal-agreements');}">
+                <button type="button" class="rounded-lg border border-[#c7d3c8] px-3 py-2 font-semibold" onclick="addJournalFavorite('journal-agreements')">Guardar opción</button>
+              </div>
+              <ul id="journal-agreements-favorite-list" class="mt-2 space-y-1"></ul>
+            </details>
           </div>
         </div>
+        <section id="journal-previous-pending" hidden aria-labelledby="journal-previous-pending-title" class="rounded-xl border border-[#c7d3c8] bg-[#f5f8f6] p-3 space-y-2">
+          <h4 id="journal-previous-pending-title" class="text-sm font-semibold">Pendientes de la clase anterior</h4>
+          <p id="journal-previous-pending-source" class="text-xs text-[#52666b] break-words"></p>
+          <p id="journal-previous-pending-text" class="whitespace-pre-wrap break-words text-sm"></p>
+          <button type="button" onclick="copyPreviousJournalPending()" class="rounded-lg border border-[#c7d3c8] px-3 py-2 text-sm font-semibold">Agregar a los pendientes de esta entrada</button>
+        </section>
         <textarea id="journal-pending" rows="2" maxlength="1000" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm" placeholder="Pendientes para la próxima sesión"></textarea>
         <textarea id="journal-notes" rows="2" maxlength="1000" class="w-full rounded-xl border border-[#c7d3c8] p-3 text-sm" placeholder="Nota breve adicional"></textarea>
         <div class="flex justify-end gap-2"><button type="button" class="px-4 py-2 rounded-xl border border-gray-300 text-sm font-bold" onclick="closeModal('modal-journal')">Cancelar</button><button class="px-4 py-2 rounded-xl bg-[#145b4b] text-white text-sm font-bold">Guardar entrada</button></div>
@@ -12548,6 +12572,78 @@ function renderSchedule() {
       });
     }
 
+    function readJournalFavorites(field) {
+      try {
+        const values = JSON.parse(localStorage.getItem('mi-control-docente-favorites-' + field) || '[]');
+        return Array.isArray(values) ? values.filter(value => typeof value === 'string' && value.trim()) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function renderJournalFavorites(field, values = readJournalFavorites(field)) {
+      const group = document.getElementById(field + '-favorites');
+      const list = document.getElementById(field + '-favorite-list');
+      group.replaceChildren(...values.map(value => new Option(value, value)));
+      group.hidden = !values.length;
+      list.replaceChildren();
+      for (const value of values) {
+        const row = document.createElement('li');
+        row.className = 'flex items-center justify-between gap-2';
+        const label = document.createElement('span');
+        label.className = 'min-w-0 break-words';
+        label.textContent = value;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'shrink-0 rounded-lg border border-[#c7d3c8] px-2 py-1';
+        button.textContent = 'Quitar';
+        button.setAttribute('aria-label', 'Quitar opción frecuente: ' + value);
+        button.onclick = () => {
+          const updated = readJournalFavorites(field).filter(option => option !== value);
+          if (writeJournalFavorites(field, updated)) {
+            document.getElementById(field + '-favorite-input').focus();
+            showToast('Opción quitada del desplegable');
+          }
+        };
+        row.append(label, button);
+        list.append(row);
+      }
+    }
+
+    function writeJournalFavorites(field, values) {
+      try {
+        localStorage.setItem('mi-control-docente-favorites-' + field, JSON.stringify(values));
+      } catch {
+        showToast('No se pudieron guardar las opciones en este navegador');
+        return false;
+      }
+      renderJournalFavorites(field, values);
+      return true;
+    }
+
+    function addJournalFavorite(field) {
+      const input = document.getElementById(field + '-favorite-input');
+      const value = input.value.trim().replace(/\s+/g, ' ');
+      if (!value) {
+        showToast('Escribe el nombre de la opción');
+        input.focus();
+        return;
+      }
+      const select = document.getElementById(field + '-preset');
+      const values = readJournalFavorites(field);
+      const equivalent = option => option.localeCompare(value, 'es-MX', {sensitivity:'base'}) === 0;
+      if (equivalent('other') || values.some(equivalent) ||
+          Array.from(select.options).some(option => equivalent(option.text))) {
+        showToast('Esta opción ya está incluida');
+        return;
+      }
+      if (writeJournalFavorites(field, [...values, value])) {
+        input.value = '';
+        input.focus();
+        showToast('Opción disponible en el desplegable');
+      }
+    }
+
     function addJournalPreset(select) {
       const choice = select.value;
       select.value = '';
@@ -12571,7 +12667,57 @@ function renderSchedule() {
       details.value = value;
     }
 
+    function getPreviousJournalEntry() {
+      const groupId = document.getElementById('journal-group').value;
+      const date = document.getElementById('journal-date').value;
+      const currentId = document.getElementById('journal-id').value;
+      const group = localData.groups.find(item => item.group_id === groupId);
+      if (!group || !date) return null;
+      const year = getGroupSchoolYear(group);
+      return (localData.teacher_journal || [])
+        .filter(entry => entry.group_id === groupId && entry.journal_id !== currentId &&
+          (!entry.school_year || entry.school_year === year) && (entry.status || 'FINAL') === 'FINAL' &&
+          entry.journal_date && entry.journal_date < date)
+        .sort((a, b) => b.journal_date.localeCompare(a.journal_date) ||
+          (b.updated_at || '').localeCompare(a.updated_at || ''))[0] || null;
+    }
+
+    function renderPreviousJournalPending() {
+      const previous = getPreviousJournalEntry();
+      const pending = String(previous?.pending || '').trim();
+      document.getElementById('journal-previous-pending').hidden = !pending;
+      document.getElementById('journal-previous-pending-source').textContent = pending
+        ? [formatLocalDateDisplay(previous.journal_date), previous.topic].filter(Boolean).join(' · ')
+        : '';
+      document.getElementById('journal-previous-pending-text').textContent = pending;
+    }
+
+    function copyPreviousJournalPending() {
+      const pending = String(getPreviousJournalEntry()?.pending || '').trim();
+      if (!pending) return;
+      const field = document.getElementById('journal-pending');
+      const existing = field.value.trim();
+      if (('\n\n' + existing + '\n\n').includes('\n\n' + pending + '\n\n')) {
+        showToast('Estos pendientes ya están incluidos');
+        return;
+      }
+      const value = existing ? existing + '\n\n' + pending : pending;
+      if (value.length > field.maxLength) {
+        showToast('El texto supera el espacio disponible. Puedes resumirlo en el campo de pendientes.');
+        return;
+      }
+      field.value = value;
+      field.focus();
+      showToast('Pendientes agregados a esta entrada');
+    }
+
     function openJournalModal(id='', prefill={}) {
+      for (const field of ['journal-incidents', 'journal-agreements']) {
+        document.getElementById(field + '-preset').value = '';
+        document.getElementById(field + '-favorite-panel').open = false;
+        document.getElementById(field + '-favorite-input').value = '';
+        renderJournalFavorites(field);
+      }
       populateJournalFilters();
       const j=(localData.teacher_journal||[]).find(x=>x.journal_id===id);
       const src=j||prefill||{};
@@ -12586,6 +12732,7 @@ function renderSchedule() {
       document.getElementById('journal-agreements').value=src.agreements||'';
       document.getElementById('journal-pending').value=src.pending||'';
       document.getElementById('journal-notes').value=src.notes||'';
+      renderPreviousJournalPending();
       populateJournalLinkOptions(src.plan_id||'',src.activity_id||'');
       renderJournalScheduleContext(src.schedule_id||'');
       document.getElementById('journal-modal-title').textContent=j?'Editar entrada de bitácora':(src.schedule_id?'Registrar sesión en bitácora':'Nueva entrada de bitácora');
