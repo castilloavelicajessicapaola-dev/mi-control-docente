@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G484 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G485 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -1099,6 +1099,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               <button type="button" id="g65-tab-planning" class="g65-tab px-4 py-2.5 rounded-xl text-sm font-bold text-[#145b4b] hover:bg-emerald-50" aria-controls="g65-panel-planning" onclick="g65SetTab('planning')">Planeaciones</button>
               <button id="g65-tab-people" class="g65-tab px-4 py-2.5 rounded-xl text-sm font-bold text-[#145b4b] hover:bg-emerald-50" onclick="g65SetTab('people')">Personas</button>
               <button id="g65-tab-grades" class="g65-tab px-4 py-2.5 rounded-xl text-sm font-bold text-[#145b4b] hover:bg-emerald-50" onclick="g65SetTab('grades')">Calificaciones</button>
+              <button type="button" id="g65-tab-monthly" class="g65-tab px-4 py-2.5 rounded-xl text-sm font-bold text-[#145b4b] hover:bg-emerald-50" aria-controls="g65-panel-monthly" onclick="g65SetTab('monthly')">Evaluación mensual</button>
               <button type="button" id="g65-tab-secretariat" class="g65-tab px-4 py-2.5 rounded-xl text-sm font-bold text-[#145b4b] hover:bg-emerald-50" onclick="g65SetTab('secretariat')">Calificaciones reportadas a Secretaría</button>
             </div>
           </div>
@@ -1204,6 +1205,34 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               </table>
             </div>
           </div>
+          <section id="g65-panel-monthly" class="g65-panel hidden space-y-4 rounded-3xl border border-[#d9e1da] bg-white p-5">
+            <div>
+              <h3 class="serif text-2xl font-bold">Evaluación mensual</h3>
+              <p class="mt-1 text-sm text-[#526267]">Selecciona las actividades que cuentan para el mes. Puedes incluir actividades de cualquier trimestre del grupo.</p>
+            </div>
+            <div class="flex flex-wrap items-end gap-3">
+              <label class="text-sm font-semibold">Mes de evaluación
+                <input id="monthly-eval-month" type="month" class="mt-1 block rounded-lg border px-3 py-2" onchange="renderClassroomMonthlyEvaluation()">
+              </label>
+              <button type="button" id="monthly-eval-suggest" class="rounded-lg border px-3 py-2 text-sm font-semibold" onclick="changeMonthlyEvaluationSelection(true)">Agregar las que vencen en el mes</button>
+              <button type="button" id="monthly-eval-clear" class="rounded-lg border px-3 py-2 text-sm font-semibold" onclick="changeMonthlyEvaluationSelection(false)">Quitar selección</button>
+            </div>
+            <fieldset class="rounded-xl border border-[#d9e1da] p-3">
+              <legend class="px-2 text-sm font-semibold">Actividades de este grupo</legend>
+              <div id="monthly-eval-activities" class="max-h-64 space-y-1 overflow-y-auto" onchange="toggleMonthlyEvaluationActivity(event)"></div>
+            </fieldset>
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="button" id="monthly-eval-save" class="rounded-lg bg-[#145b4b] px-4 py-2 text-sm font-bold text-white disabled:opacity-50" onclick="saveMonthlyEvaluation()">Guardar selección del mes</button>
+              <p id="monthly-eval-status" role="status" class="text-sm text-[#526267]"></p>
+            </div>
+            <p class="text-sm text-[#526267]">Cada actividad seleccionada pesa lo mismo. Sin entregar cuenta como 5 si no hay una nota capturada. Las entregas pendientes de calificar dejan el promedio pendiente.</p>
+            <div class="overflow-x-auto rounded-xl border border-[#d9e1da]">
+              <table class="w-full min-w-[34rem] text-sm">
+                <thead class="bg-slate-50"><tr><th scope="col" class="p-2 text-left">N.º</th><th scope="col" class="p-2 text-left">Alumno</th><th scope="col" class="p-2">Sin entregar</th><th scope="col" class="p-2">Por calificar</th><th scope="col" class="p-2">Promedio mensual</th></tr></thead>
+                <tbody id="monthly-eval-rows"></tbody>
+              </table>
+            </div>
+          </section>
           <section id="g65-panel-secretariat" class="g65-panel hidden space-y-3 rounded-3xl border border-[#d9e1da] bg-white p-5">
             <h3 class="serif text-2xl font-bold text-[#145b4b]">Concentrado anual de calificaciones reportadas a Secretaría</h3>
             <p id="secretariat-annual-scope" class="font-semibold"></p>
@@ -6634,6 +6663,7 @@ function renderGroups() {
       if(tab==='planning') renderClassroomPlans();
       if(tab==='people') g65RenderPeople();
       if(tab==='grades') g65RenderGrades();
+      if(tab==='monthly') renderClassroomMonthlyEvaluation();
       if(tab==='secretariat') renderSecretariatAnnual();
     }
 
@@ -14839,6 +14869,11 @@ function renderSchedule() {
       return activities.map(activity => ({activity, ...reportActivityResult(activity, results.get(activity.activity_id))}));
     }
 
+    function averageReportActivities(rows) {
+      return rows.length && rows.every(row=>row.grade!==null)
+        ? rows.reduce((sum,row)=>sum+row.grade,0) / rows.length : null;
+    }
+
     function getReportStudentEvaluation(studentId,groupId,term) {
       const reported=getSavedSecretariatGrade(studentId,groupId,term);
       if (reported !== null) {
@@ -14846,8 +14881,7 @@ function renderSchedule() {
           source:'Secretaría'};
       }
       const rows = getReportActivityRows(studentId,groupId,term);
-      const average = rows.length && rows.every(row => row.grade !== null)
-        ? rows.reduce((sum,row) => sum+row.grade,0) / rows.length : null;
+      const average = averageReportActivities(rows);
       const status = average === null ? 'PENDING' : average >= getEvaluationConfig(groupId).passing_grade ? 'PASS' : 'FOLLOW_UP';
       return {average,status,source:average === null ? 'Sin calificación' : 'Por actividades'};
     }
@@ -16154,6 +16188,129 @@ function renderSchedule() {
       if (!colors) return label;
       const [background, foreground] = colors;
       return `<span style="display:inline-block;min-width:2em;padding:0.1em 0.35em;border-radius:0.3em;background-color:${background};color:${foreground};font-weight:700;print-color-adjust:exact;-webkit-print-color-adjust:exact">${label}</span>`;
+    }
+
+    const monthlyEvaluationDrafts = new Map();
+    const monthlyEvaluationsSaving = new Set();
+
+    function monthlyEvaluationContext() {
+      const group = g65Group();
+      const month = document.getElementById('monthly-eval-month').value;
+      if (!group || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return null;
+      const key = 'monthly_evaluation::'+JSON.stringify([group.group_id,month]);
+      const activities = getOrderedReportActivities(group.group_id,'ANNUAL');
+      const saved = localData.settings[key];
+      const storedIds = new Set(Array.isArray(saved) ? saved : []);
+      const draft = monthlyEvaluationDrafts.get(key) ?? storedIds;
+      const ids = new Set(activities.filter(activity=>draft.has(activity.activity_id)).map(activity=>activity.activity_id));
+      const dirty = ids.size!==storedIds.size || [...ids].some(id=>!storedIds.has(id));
+      return {group,month,key,activities,ids,dirty};
+    }
+
+    function renderClassroomMonthlyEvaluation() {
+      const month = document.getElementById('monthly-eval-month');
+      if (!month.value && !month.dataset.initialized) {
+        month.value = getCurrentMonthISO();
+        month.dataset.initialized = 'true';
+      }
+      const context = monthlyEvaluationContext();
+      const list = document.getElementById('monthly-eval-activities');
+      list.replaceChildren();
+      for (const activity of context?.activities ?? []) {
+        const label = document.createElement('label');
+        label.className = 'flex items-start gap-2 rounded-lg border border-[#d9e1da] p-2 text-sm';
+        const check = document.createElement('input');
+        check.type = 'checkbox';
+        check.className = 'mt-1 shrink-0';
+        check.value = activity.activity_id;
+        check.checked = context.ids.has(activity.activity_id);
+        check.disabled = monthlyEvaluationsSaving.has(context.key);
+        const text = document.createElement('span');
+        text.textContent = [activity.activity_code,activity.activity_name,activity.trimester||'T1',
+          activity.due_date ? 'Vence '+formatLocalDateDisplay(activity.due_date) : 'Sin fecha de entrega'].filter(Boolean).join(' · ');
+        label.append(check,text);
+        list.append(label);
+      }
+      if (!list.childElementCount) list.textContent = context ? 'Aún no hay actividades en este grupo.' : 'Elige un mes de evaluación.';
+      renderMonthlyEvaluationResults(context);
+    }
+
+    function renderMonthlyEvaluationResults(context) {
+      const status = document.getElementById('monthly-eval-status');
+      const body = document.getElementById('monthly-eval-rows');
+      const saving = Boolean(context && monthlyEvaluationsSaving.has(context.key));
+      const selected = context?.ids.size ?? 0;
+      document.getElementById('monthly-eval-save').disabled = !context?.dirty || saving;
+      document.getElementById('monthly-eval-suggest').disabled = !context?.activities.length || saving;
+      document.getElementById('monthly-eval-clear').disabled = !selected || saving;
+      status.textContent = selected + (selected===1?' actividad seleccionada':' actividades seleccionadas') +
+        (saving ? ' · Guardando…' : context?.dirty ? ' · Selección por guardar' : selected ? ' · Selección guardada' : '');
+      if (!selected) {
+        body.innerHTML = '<tr><td colspan="5" class="p-3 text-center">Marca las actividades que quieres evaluar.</td></tr>';
+        return;
+      }
+      const activities = context.activities.filter(activity=>context.ids.has(activity.activity_id));
+      const results = new Map(activities.map(activity=>[activity.activity_id,new Map()]));
+      for (const result of localData.activity_results) {
+        results.get(result.activity_id)?.set(result.student_id,result);
+      }
+      const students = getGradebookStudentsSafe(context.group.group_id);
+      body.innerHTML = students.map((student,index)=>{
+        const rows = activities.map(activity=>reportActivityResult(activity,results.get(activity.activity_id).get(student.student_id)));
+        const average = averageReportActivities(rows);
+        const missing = rows.filter(row=>row.status==='SE').length;
+        const pending = rows.filter(row=>row.grade===null).length;
+        return `<tr class="border-t">
+          <td class="p-2">${escapeHTML(String(student.student_number||index+1))}</td>
+          <th scope="row" class="p-2 text-left">${escapeHTML(student.full_name||'Alumno')}</th>
+          <td class="p-2 text-center ${missing?'font-semibold text-red-800':''}">${missing}</td>
+          <td class="p-2 text-center">${pending}</td>
+          <td class="p-2 text-center">${average===null?'Pendiente':reportAverageBadge(average.toFixed(1))}</td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="5" class="p-3 text-center">No hay alumnos activos en este grupo.</td></tr>';
+    }
+
+    function toggleMonthlyEvaluationActivity(event) {
+      const check = event.target;
+      if (!check.matches('input[type=checkbox]')) return;
+      const context = monthlyEvaluationContext();
+      if (!context || monthlyEvaluationsSaving.has(context.key)) return;
+      if (check.checked) context.ids.add(check.value);
+      else context.ids.delete(check.value);
+      monthlyEvaluationDrafts.set(context.key,context.ids);
+      renderMonthlyEvaluationResults(monthlyEvaluationContext());
+    }
+
+    function changeMonthlyEvaluationSelection(addDueDates) {
+      const context = monthlyEvaluationContext();
+      if (!context || monthlyEvaluationsSaving.has(context.key)) return;
+      if (addDueDates) {
+        const due = context.activities.filter(activity=>String(activity.due_date||'').slice(0,7)===context.month);
+        if (!due.length) return showToast('Ninguna actividad vence en este mes.');
+        for (const activity of due) context.ids.add(activity.activity_id);
+      } else context.ids.clear();
+      monthlyEvaluationDrafts.set(context.key,context.ids);
+      renderClassroomMonthlyEvaluation();
+    }
+
+    async function saveMonthlyEvaluation() {
+      const context = monthlyEvaluationContext();
+      if (!context?.dirty || monthlyEvaluationsSaving.has(context.key)) return;
+      monthlyEvaluationsSaving.add(context.key);
+      renderClassroomMonthlyEvaluation();
+      try {
+        const value = [...context.ids];
+        await dbPut('settings',{key:context.key,value});
+        localData.settings[context.key] = value;
+        monthlyEvaluationDrafts.delete(context.key);
+        showToast('Selección mensual guardada.');
+      } catch (error) {
+        console.error('Evaluación mensual',error);
+        showToast('No se pudo guardar la selección mensual.');
+      } finally {
+        monthlyEvaluationsSaving.delete(context.key);
+        if (g65ClassroomTab==='monthly') renderClassroomMonthlyEvaluation();
+      }
     }
 
     function reportGradeWithSource(evaluation) {
