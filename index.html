@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G486 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G488 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -1223,6 +1223,8 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
             </fieldset>
             <div class="flex flex-wrap items-center gap-3">
               <button type="button" id="monthly-eval-save" class="rounded-lg bg-[#145b4b] px-4 py-2 text-sm font-bold text-white disabled:opacity-50" onclick="saveMonthlyEvaluation()">Guardar selección del mes</button>
+              <button type="button" id="monthly-eval-export" class="rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50" onclick="exportMonthlyEvaluation()" disabled>Descargar CSV para Excel</button>
+              <button type="button" id="monthly-eval-print" class="rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50" onclick="exportMonthlyEvaluation(true)" disabled>Imprimir / Guardar PDF</button>
               <p id="monthly-eval-status" role="status" class="text-sm text-[#526267]"></p>
             </div>
             <p class="text-sm text-[#526267]">Cada actividad seleccionada pesa lo mismo. Sin entregar cuenta como 5 si no hay una nota capturada. Las entregas pendientes de calificar dejan el promedio pendiente.</p>
@@ -16252,29 +16254,92 @@ function renderSchedule() {
       document.getElementById('monthly-eval-clear').disabled = !selected || saving;
       status.textContent = selected + (selected===1?' actividad seleccionada':' actividades seleccionadas') +
         (saving ? ' · Guardando…' : context?.dirty ? ' · Selección por guardar' : selected ? ' · Selección guardada' : '');
+      const report = selected ? getMonthlyEvaluationReport(context) : null;
+      const exportDisabled = saving || !report?.rows.length;
+      document.getElementById('monthly-eval-export').disabled = exportDisabled;
+      document.getElementById('monthly-eval-print').disabled = exportDisabled;
       if (!selected) {
         body.innerHTML = '<tr><td colspan="5" class="p-3 text-center">Marca las actividades que quieres evaluar.</td></tr>';
         return;
       }
+      body.innerHTML = monthlyEvaluationTableRows(report.rows);
+    }
+
+    function getMonthlyEvaluationReport(context) {
       const activities = context.activities.filter(activity=>context.ids.has(activity.activity_id));
       const results = new Map(activities.map(activity=>[activity.activity_id,new Map()]));
       for (const result of localData.activity_results) {
         results.get(result.activity_id)?.set(result.student_id,result);
       }
-      const students = getGradebookStudentsSafe(context.group.group_id);
-      body.innerHTML = students.map((student,index)=>{
-        const rows = activities.map(activity=>reportActivityResult(activity,results.get(activity.activity_id).get(student.student_id)));
-        const average = averageReportActivities(rows);
-        const missing = rows.filter(row=>row.status==='SE').length;
-        const pending = rows.filter(row=>row.grade===null).length;
-        return `<tr class="border-t">
-          <td class="p-2">${escapeHTML(String(student.student_number||index+1))}</td>
-          <th scope="row" class="p-2 text-left">${escapeHTML(student.full_name||'Alumno')}</th>
-          <td class="p-2 text-center ${missing?'font-semibold text-red-800':''}">${missing}</td>
-          <td class="p-2 text-center">${pending}</td>
-          <td class="p-2 text-center">${average===null?'Pendiente':reportAverageBadge(average.toFixed(1))}</td>
-        </tr>`;
-      }).join('') || '<tr><td colspan="5" class="p-3 text-center">No hay alumnos activos en este grupo.</td></tr>';
+      const rows = getGradebookStudentsSafe(context.group.group_id).map((student,index)=>{
+        const grades = activities.map(activity=>reportActivityResult(activity,results.get(activity.activity_id).get(student.student_id)));
+        const average = averageReportActivities(grades);
+        return {
+          number:student.student_number||index+1,
+          name:student.full_name||'Alumno',
+          missing:grades.filter(row=>row.status==='SE').length,
+          pending:grades.filter(row=>row.grade===null).length,
+          grade:average===null?'Pendiente':average.toFixed(1)
+        };
+      });
+      return {activities,rows};
+    }
+
+    function monthlyEvaluationTableRows(rows) {
+      return rows.map(({number,name,missing,pending,grade})=>`<tr class="border-t">
+        <td class="p-2">${escapeHTML(String(number))}</td>
+        <th scope="row" class="p-2 text-left">${escapeHTML(name)}</th>
+        <td class="p-2 text-center ${missing?'font-semibold text-red-800':''}">${missing}</td>
+        <td class="p-2 text-center">${pending}</td>
+        <td class="p-2 text-center">${reportAverageBadge(grade)}</td>
+      </tr>`).join('') || '<tr><td colspan="5" class="p-3 text-center">No hay alumnos activos en este grupo.</td></tr>';
+    }
+
+    function exportMonthlyEvaluation(print = false) {
+      const context = monthlyEvaluationContext();
+      if (!context?.ids.size || monthlyEvaluationsSaving.has(context.key)) return;
+      const {activities,rows} = getMonthlyEvaluationReport(context);
+      if (!rows.length) return;
+      const {group,month,term} = context;
+      const [shift,school] = reportGroupIdentity(group);
+      const groupName = formatGradeDisplay(group.grade,group.group_name);
+      const monthLabel = new Intl.DateTimeFormat('es-MX',{month:'long',year:'numeric',timeZone:'UTC'})
+        .format(new Date(month+'-01T00:00:00Z'));
+      const titles = activities.map(activity=>[activity.activity_code,activity.activity_name].filter(Boolean).join(' · ')||'Actividad sin título');
+      const headers = ['N.º','Alumno','Sin entregar','Por calificar','Promedio mensual / 10'];
+      const selection = context.dirty?'Selección por guardar':'Selección guardada';
+      const metadata = [['Escuela',school],['Grupo',groupName],['Turno',shift],['Asignatura',group.subject||''],
+        ['Ciclo',getGroupSchoolYear(group)],['Mes',monthLabel],['Trimestre',term],['Selección',selection]];
+      if (!print) {
+        downloadCSV('evaluacion_mensual_'+month+'_'+term+'.csv',[
+          ['Evaluación mensual'],...metadata,[],['Actividades evaluadas',titles.length],
+          ...titles.map(title=>[title]),[],headers,...rows.map(row=>[row.number,row.name,row.missing,row.pending,row.grade])
+        ]);
+        return;
+      }
+
+      const win = window.open('','_blank');
+      if (!win) return showToast('Permite las ventanas emergentes para imprimir la evaluación mensual.');
+      const e = value=>escapeHTML(String(value??''));
+      const heading = metadata.map(([label,value])=>'<strong>'+e(label)+'</strong> '+e(value)).join(' · ');
+      win.document.write(`<!doctype html><html lang="es-MX"><head><meta charset="utf-8">
+        <title>Evaluación mensual</title>
+        <style>
+          body{font:13px Arial,sans-serif;color:#172226;margin:24px}h1{font-size:22px}h2{font-size:15px}
+          table{width:100%;border-collapse:collapse}thead{display:table-header-group}
+          th,td{border:1px solid #b5c7bc;padding:7px;text-align:center}thead th{background:#edf7f1}
+          th:nth-child(2){text-align:left}tr{break-inside:avoid}.text-red-800{color:#991b1b}
+          @media print{body{margin:0}button{display:none}}
+        </style></head><body>
+        <button type="button" onclick="window.print()">Imprimir / Guardar como PDF</button>
+        <h1>Evaluación mensual</h1><p>${heading}</p>
+        <h2>Actividades evaluadas (${titles.length})</h2>
+        <ul>${titles.map(title=>'<li>'+e(title)+'</li>').join('')}</ul>
+        <table><thead><tr>${headers.map(label=>'<th scope="col">'+e(label)+'</th>').join('')}</tr></thead>
+        <tbody>${monthlyEvaluationTableRows(rows)}</tbody></table>
+        </body></html>`);
+      win.document.close();
+      setTimeout(()=>{if (!win.closed) {win.focus();win.print();}},250);
     }
 
     function toggleMonthlyEvaluationActivity(event) {
@@ -20426,10 +20491,22 @@ function g118Panel(hostId,groupId,studentId=''){
      ? '<div class="flex flex-wrap gap-2" role="group" aria-label="Rangos rápidos de participaciones"><button type="button" data-participation-days="7">Últimos 7 días</button><button type="button" data-participation-days="30">Últimos 30 días</button><button type="button" data-participation-days="0">Todas las fechas</button></div>'
      : '';
    const table='<div class="g118-scroll"><table><thead><tr><th>Alumno</th><th>Individuales</th><th>En equipo</th><th>Total</th></tr></thead><tbody></tbody></table></div>';
-   const studentList=hostId==='g118-academic-report'
-     ? '<details data-participation-student-list class="rounded-xl border border-[#d9e1da] p-3"><summary class="cursor-pointer py-1 text-sm font-semibold">Listado de alumnos</summary>'+table+'</details>'
+   const isClassroom=hostId==='g118-classroom-report';
+   const csvButton='<button type="button" data-export>Descargar participaciones CSV</button>';
+   const listActions=isClassroom
+     ? '<div class="g118-toolbar no-print my-2">'+csvButton+'<button type="button" data-print-student-list>Imprimir listado / Guardar PDF</button></div>'
+     : '';
+   const studentList=hostId==='g118-academic-report'||isClassroom
+     ? '<details data-participation-student-list class="rounded-xl border border-[#d9e1da] p-3"><summary class="cursor-pointer py-1 text-sm font-semibold">Listado de alumnos</summary>'+listActions+table+'</details>'
      : table;
-   host.innerHTML='<div class="g118-toolbar no-print"><label>Desde <input type="date" data-from></label><label>Hasta <input type="date" data-to></label>'+quickDates+'<button type="button" data-export>Descargar participaciones CSV</button></div><p data-caption></p>'+studentList;
+   host.innerHTML='<div class="g118-toolbar no-print"><label>Desde <input type="date" data-from></label><label>Hasta <input type="date" data-to></label>'+quickDates+(isClassroom?'':csvButton)+'</div><p data-caption></p>'+studentList;
+   if (isClassroom) {
+     const list=host.querySelector('[data-participation-student-list]');
+     const key='mi-control-docente:classroom-participation-list:'+groupId;
+     try {list.open=localStorage.getItem(key)==='open';} catch {}
+     list.ontoggle=()=>{try {localStorage.setItem(key,list.open?'open':'closed');} catch {}};
+     host.querySelector('[data-print-student-list]').onclick=()=>g119Print(hostId,true);
+   }
    host.querySelectorAll('input').forEach(e=>e.onchange=()=>g118Panel(hostId,groupId,studentId));
    host.querySelectorAll('[data-participation-days]').forEach(button=>{
      button.onclick=()=>g380SetParticipationRange(hostId,Number(button.dataset.participationDays));
@@ -20571,7 +20648,7 @@ g118Panel=function(hostId,groupId,studentId=''){
 };
 function g119RenderRows(hostId){
  const c=g119Context(hostId),invalid=g376InvalidParticipationRange(c);
- for(const selector of ['[data-print]','[data-export]','[data-g121-report]']){
+ for(const selector of ['[data-print]','[data-print-student-list]','[data-export]','[data-g121-report]']){
    const button=c.host.querySelector(selector);
    if(button) button.disabled=invalid;
  }
@@ -20585,7 +20662,7 @@ function g119RenderRows(hostId){
  const rows=g119FilteredRows(hostId),total=rows.reduce((n,r)=>n+r.total,0);c.host.querySelector('[data-caption]').textContent=(c.from||c.to?'Fechas: '+(c.from||'inicio')+' a '+(c.to||'última guardada'):'Acumulado de todas las fechas guardadas del grupo')+' · '+rows.length+' alumnos mostrados · '+total+' participaciones vigentes. Rango independiente del trimestre. Anulados y turnos pasados no suman.';c.host.querySelector('tbody').innerHTML=rows.map(r=>'<tr><th scope="row">'+escapeHTML('#'+(r.student.student_number||'-')+' '+r.student.full_name)+g119Details(c,r.student.student_id)+'</th><td>'+r.individual+'</td><td>'+r.team+'</td><td><strong>'+r.total+'</strong></td></tr>').join('')||'<tr><td colspan="4">Sin alumnos que coincidan con los filtros.</td></tr>';}
 g118Export=function(hostId){const c=g119Context(hostId);if(c.from&&c.to&&c.from>c.to)return;const group=localData.groups.find(g=>g.group_id===c.groupId),rows=[['Grupo','Desde','Hasta','Número','Alumno','Participaciones individuales','Participaciones en equipo','Total participaciones']];for(const r of g119FilteredRows(hostId))rows.push([group?formatGradeDisplay(group.grade,group.group_name):c.groupId,c.from||'Todas',c.to||'Todas',r.student.student_number,r.student.full_name,r.individual,r.team,r.total]);downloadCSV('participaciones_reporte_aula.csv',rows);};
 function g119PrintHTML(hostId){const c=g119Context(hostId),group=localData.groups.find(g=>g.group_id===c.groupId),school=localData.schools.find(s=>s.school_id===group?.school_id),rows=g119FilteredRows(hostId);return '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Reporte de participaciones del aula</title><style>body{font:12px Arial,sans-serif;color:#172226;padding:20px}h1{font-size:21px}table{width:100%;border-collapse:collapse}th,td{padding:8px;border:1px solid #bbb;text-align:center}th:first-child{text-align:left}thead{display:table-header-group}tr{break-inside:avoid}@page{margin:15mm}</style></head><body><h1>Reporte de participaciones del aula</h1><p>'+escapeHTML(school?.school_name||'')+' · '+escapeHTML(group?formatGradeDisplay(group.grade,group.group_name):'')+' · '+escapeHTML(group?.subject||'')+'</p><p>'+escapeHTML(c.host.querySelector('[data-caption]').textContent)+'</p><table><thead><tr><th>Alumno</th><th>Individuales</th><th>En equipo</th><th>Total</th></tr></thead><tbody>'+rows.map(r=>'<tr><th>'+escapeHTML('#'+(r.student.student_number||'-')+' '+r.student.full_name)+'</th><td>'+r.individual+'</td><td>'+r.team+'</td><td>'+r.total+'</td></tr>').join('')+'</tbody></table><p>Las participaciones no modifican automáticamente las calificaciones.</p></body></html>';}
-function g119Print(hostId){const c=g119Context(hostId);if(c.from&&c.to&&c.from>c.to)return;document.getElementById('g119-print-frame')?.remove();const frame=document.createElement('iframe');frame.id='g119-print-frame';frame.title='Impresión del reporte de participaciones';frame.style.cssText='position:fixed;width:1px;height:1px;left:-10000px;border:0';frame.onload=()=>{frame.contentWindow.focus();frame.contentWindow.print();};frame.srcdoc=g119PrintHTML(hostId);document.body.appendChild(frame);}
+function g119Print(hostId, tableOnly = false){const c=g119Context(hostId);if(g376InvalidParticipationRange(c))return;document.getElementById('g119-print-frame')?.remove();const frame=document.createElement('iframe');frame.id='g119-print-frame';frame.title='Impresión del reporte de participaciones';frame.style.cssText='position:fixed;width:1px;height:1px;left:-10000px;border:0';frame.onload=()=>{frame.contentWindow.focus();frame.contentWindow.print();};frame.srcdoc=tableOnly?g120OriginalPrintHTML(hostId):g119PrintHTML(hostId);document.body.appendChild(frame);}
 function g119DownloadAcademicCSV(filename, rows, matchingIds = null) {
   const type = document.getElementById('report-type-select')?.value;
   if (!['GROUP', 'STUDENT'].includes(type)) return downloadCSV(filename, rows);
@@ -23633,7 +23710,19 @@ g117WriteTeamParticipation=async function(draft,ids,note){if(!draft||!g125DateVa
 function g217Dates(state,from='',to=''){if(from&&!g125DateValid(from)||to&&!g125DateValid(to)||from&&to&&from>to)throw Error('Revisa el rango de fechas de las participaciones.');return Object.keys(state.sessions||{}).filter(date=>g125DateValid(date)&&(!from||date>=from)&&(!to||date<=to)).sort();}
 g118Rows=function(groupId,studentId='',from='',to=''){const state=g116State(groupId),dates=g217Dates(state,from,to),stats=g117Stats(state,dates);return g117ReportRoster(groupId,dates).filter(s=>!studentId||s.student_id===studentId).map(s=>({student:s,...(stats.students.get(s.student_id)||{individual:0,team:0,total:0,passed:0})}));};
 const g217OriginalPanel=g118Panel;g118Panel=function(hostId,groupId,studentId=''){const host=document.getElementById(hostId);if(host&&host.dataset.group===groupId&&host.dataset.student===studentId){try{g217Dates(g116State(groupId),host.querySelector('[data-from]').value,host.querySelector('[data-to]').value);}catch(error){if(!g376InvalidParticipationRange(g119Context(hostId)))throw error;g119RenderRows(hostId);return;}}return g217OriginalPanel(hostId,groupId,studentId);};
-g118Export=function(hostId){const host=document.getElementById(hostId);try{const from=host.querySelector('[data-from]').value,to=host.querySelector('[data-to]').value,group=localData.groups.find(g=>g.group_id===host.dataset.group),items=g118Rows(host.dataset.group,host.dataset.student,from,to),rows=[['Grupo','Desde','Hasta','Número','Alumno','Participaciones individuales','Participaciones en equipo','Total participaciones']];for(const r of items)rows.push([group?formatGradeDisplay(group.grade,group.group_name):host.dataset.group,from||'Todas las fechas válidas',to||'Todas las fechas válidas',r.student.student_number,r.student.full_name,r.individual,r.team,r.total]);downloadCSV('participaciones_reporte_aula.csv',rows.map(row=>row.map(g140CsvCell)));return true;}catch(error){host.querySelector('[data-caption]').textContent=error.message;return false;}};
+g118Export=function(hostId){
+  const context=g119Context(hostId);
+  if (g376InvalidParticipationRange(context)) return false;
+  const {groupId,from,to}=context;
+  const group=localData.groups.find(item=>item.group_id===groupId);
+  const rows=[['Grupo','Desde','Hasta','Número','Alumno','Participaciones individuales','Participaciones en equipo','Total participaciones']];
+  for (const row of g119FilteredRows(hostId)) {
+    rows.push([group?formatGradeDisplay(group.grade,group.group_name):groupId,from||'Todas las fechas válidas',
+      to||'Todas las fechas válidas',row.student.student_number,row.student.full_name,row.individual,row.team,row.total]);
+  }
+  downloadCSV('participaciones_reporte_aula.csv',rows.map(row=>row.map(g140CsvCell)));
+  return true;
+};
 g131Topics.push({id:'participation-retry-check',title:'Comprobar participaciones de equipo',intro:'Cada participación de equipo conserva la selección de integrantes y genera una participación individual por integrante marcado.',steps:['Revisa los integrantes antes de confirmar una participación en equipo.','Un reintento de la misma acción conserva el registro sin duplicarlo. Si cambia el contenido o el registro está anulado, la aplicación pide revisarlo.','En el reporte del aula, selecciona un rango válido de fechas y compara participaciones individuales, en equipo y totales.'],note:'Las sesiones con fechas inválidas se excluyen del reporte; no se borran. La exportación conserva los mismos conteos filtrados.',tags:'participaciones equipo guardar reintento duplicados reporte aula fechas',related:['classroom','save-status']});
 </script><script id="g218-manual-retry-module">/* Keep one manual action identity until its write and readback are confirmed. */
 let g218Pending=null;
