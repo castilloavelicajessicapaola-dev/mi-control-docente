@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G483 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G484 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -2643,7 +2643,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               </div>
               <div class="p-4 bg-slate-50 rounded-xl">
                 <p class="text-xs text-[#66767a] font-bold">PROMEDIO</p>
-                <p class="text-2xl font-bold text-blue-600" id="report-avg-grade">—</p>
+                <p class="text-2xl font-bold" id="report-avg-grade">—</p>
               </div>
               <div class="p-4 bg-slate-50 rounded-xl">
                 <p class="text-xs text-[#66767a] font-bold">SIN ENTREGAR</p>
@@ -7427,7 +7427,7 @@ function g65RenderWork(){
       return grade === null ? evaluation : {average:grade, source:'Secretaría (origen)'};
     }
 
-    function classroomGradeRange(displayGrade) {
+    function gradeColorRange(displayGrade) {
       if (displayGrade === '—') return 'pending';
       const grade = Number(displayGrade);
       if (grade >= 5 && grade < 7) return 'red';
@@ -7441,7 +7441,7 @@ function g65RenderWork(){
         red: 'bg-red-100 text-red-800',
         yellow: 'bg-yellow-100 text-yellow-900',
         green: 'bg-emerald-100 text-emerald-800'
-      }[classroomGradeRange(displayGrade)];
+      }[gradeColorRange(displayGrade)];
       const label = escapeHTML(displayGrade);
       return color
         ? `<span class="inline-block min-w-[2rem] rounded-md px-2 py-0.5 font-bold ${color}">${label}</span>`
@@ -7477,8 +7477,8 @@ function g65RenderWork(){
         const displayTerms=terms.map(term=>trimesterGradeDisplay(term.average));
         const [t1,t2,t3]=displayTerms;
         const annualDisplay=annual===null?'—':annual.toFixed(1);
-        return `<tr class="border-t" data-t1="${classroomGradeRange(t1)}" data-t2="${classroomGradeRange(t2)}"
-          data-t3="${classroomGradeRange(t3)}" data-annual="${classroomGradeRange(annualDisplay)}">
+        return `<tr class="border-t" data-t1="${gradeColorRange(t1)}" data-t2="${gradeColorRange(t2)}"
+          data-t3="${gradeColorRange(t3)}" data-annual="${gradeColorRange(annualDisplay)}">
           <td class="px-4 py-3 text-xs text-[#66767a]">${escapeHTML(String(s.student_number||i+1))}</td>
           <td class="px-4 py-3 font-semibold">${escapeHTML(s.full_name)}</td>
           ${terms.map(({source}, index)=>`<td class="px-3 py-3 text-center">${classroomGradeBadge(displayTerms[index])}
@@ -15178,7 +15178,7 @@ function renderSchedule() {
       const missing = getAcademicDeliveryRecords(deliveryGroupIds,deliveryStudents,period).SE.length;
       document.getElementById('report-total-students').textContent = students.length || '—';
       document.getElementById('report-avg-attendance').textContent = attPct===null?'—':`${Math.round(attPct)}%`;
-      document.getElementById('report-avg-grade').textContent = groupAvg===null?'—':groupAvg.toFixed(1);
+      document.getElementById('report-avg-grade').innerHTML = reportAverageBadge(groupAvg===null?'—':groupAvg.toFixed(1));
       document.getElementById('report-missing-count').textContent = missing || '—';
 
       if (global) renderGlobalReportTable(period, reportGroups);
@@ -15855,7 +15855,7 @@ function renderSchedule() {
       ].map(([label,val,cls])=>`<div class="rounded-2xl border border-[#d9e1da] p-4"><p class="text-xs font-bold uppercase text-[#66767a]">${label}</p><p class="text-2xl font-black ${cls}">${val}</p></div>`).join('');
       tbody.innerHTML = rows.length ? rows.map((r,i)=>{
         const priorityClass = r.priority==='Alta'?'text-red-700':(r.priority==='Media'?'text-amber-700':(r.priority==='Revisar'?'text-blue-700':'text-emerald-700'));
-        return `<tr class="border-b"><td class="p-2">${String(r.student.student_number||i+1).padStart(2,'0')}</td><td class="p-2 font-bold">${escapeHTML(r.student.full_name)}</td><td class="p-2 text-center">${r.attendance===null?'—':Math.round(r.attendance)+'%'}</td><td class="p-2 text-center">${periodGradeDisplay(r.average,period)}</td><td class="p-2 text-center">${r.missing}</td><td class="p-2">${r.indicators.length?r.indicators.map(x=>`<span class="inline-block rounded-full bg-slate-100 px-2 py-1 text-xs mr-1 mb-1">${escapeHTML(x)}</span>`).join(''):'<span class="text-[#66767a]">Sin indicadores</span>'}</td><td class="p-2 font-black ${priorityClass}">${r.priority}</td></tr>`;
+        return `<tr class="border-b"><td class="p-2">${String(r.student.student_number||i+1).padStart(2,'0')}</td><td class="p-2 font-bold">${escapeHTML(r.student.full_name)}</td><td class="p-2 text-center">${r.attendance===null?'—':Math.round(r.attendance)+'%'}</td><td class="p-2 text-center">${reportAverageBadge(periodGradeDisplay(r.average,period))}</td><td class="p-2 text-center">${r.missing}</td><td class="p-2">${r.indicators.length?r.indicators.map(x=>`<span class="inline-block rounded-full bg-slate-100 px-2 py-1 text-xs mr-1 mb-1">${escapeHTML(x)}</span>`).join(''):'<span class="text-[#66767a]">Sin indicadores</span>'}</td><td class="p-2 font-black ${priorityClass}">${r.priority}</td></tr>`;
       }).join('') : '<tr><td colspan="7" class="p-4 text-center text-[#66767a]">Sin alumnos activos en el grupo.</td></tr>';
     }
 
@@ -15928,7 +15928,7 @@ function renderSchedule() {
         const avg=getGroupAcademicAverage(g.group_id,period,true); const cfg=getEvaluationConfig(g.group_id);
         const status=avg===null?'Pendiente':(avg>=cfg.passing_grade?'Aprobado':'Requiere seguimiento');
         const [shift, school] = reportGroupIdentity(g);
-        return `<tr class="border-b"><td class="p-2 font-bold">${escapeHTML(formatGradeDisplay(g.grade,g.group_name))}<button type="button" class="no-print block mt-1 text-xs font-semibold text-[#145b4b] underline" data-report-group="${escapeHTML(String(g.group_id))}" aria-label="${escapeHTML('Ver concentrado de ' + [formatGradeDisplay(g.grade,g.group_name), shift, school].filter(Boolean).join(' · '))}">Ver concentrado</button></td><td class="p-2">${escapeHTML(shift)}</td><td class="p-2">${escapeHTML(school)}</td><td class="p-2">${escapeHTML(g.subject)}</td><td class="p-2">${st.length}</td><td class="p-2">${ap===null?'—':Math.round(ap)+'%'}</td><td class="p-2">${reportGradeDisplay(avg)}</td><td class="p-2 font-bold">${status}</td></tr>`;
+        return `<tr class="border-b"><td class="p-2 font-bold">${escapeHTML(formatGradeDisplay(g.grade,g.group_name))}<button type="button" class="no-print block mt-1 text-xs font-semibold text-[#145b4b] underline" data-report-group="${escapeHTML(String(g.group_id))}" aria-label="${escapeHTML('Ver concentrado de ' + [formatGradeDisplay(g.grade,g.group_name), shift, school].filter(Boolean).join(' · '))}">Ver concentrado</button></td><td class="p-2">${escapeHTML(shift)}</td><td class="p-2">${escapeHTML(school)}</td><td class="p-2">${escapeHTML(g.subject)}</td><td class="p-2">${st.length}</td><td class="p-2">${ap===null?'—':Math.round(ap)+'%'}</td><td class="p-2">${reportAverageBadge(reportGradeDisplay(avg))}</td><td class="p-2 font-bold">${status}</td></tr>`;
       }).join('');
     }
 
@@ -16144,8 +16144,20 @@ function renderSchedule() {
     }
 
 
+    function reportAverageBadge(displayGrade) {
+      const colors = {
+        red: ['#fef2f2','#991b1b'],
+        yellow: ['#fef9c3','#713f12'],
+        green: ['#dcfce7','#166534']
+      }[gradeColorRange(displayGrade)];
+      const label = escapeHTML(displayGrade);
+      if (!colors) return label;
+      const [background, foreground] = colors;
+      return `<span style="display:inline-block;min-width:2em;padding:0.1em 0.35em;border-radius:0.3em;background-color:${background};color:${foreground};font-weight:700;print-color-adjust:exact;-webkit-print-color-adjust:exact">${label}</span>`;
+    }
+
     function reportGradeWithSource(evaluation) {
-      const grade=trimesterGradeDisplay(evaluation.average);
+      const grade=reportAverageBadge(trimesterGradeDisplay(evaluation.average));
       if (evaluation.average===null) return grade;
       return grade+'<span class="block text-xs font-normal text-[#526267]">'+escapeHTML(evaluation.source)+'</span>';
     }
@@ -16157,7 +16169,7 @@ function renderSchedule() {
       if(period==='ANNUAL'){
         thead.innerHTML='<tr class="border-b bg-slate-100"><th class="p-2">#</th><th class="p-2">Alumno</th><th class="p-2 text-center">T1</th><th class="p-2 text-center">T2</th><th class="p-2 text-center">T3</th><th class="p-2 text-center">Promedio anual</th><th class="p-2">Estatus</th></tr>';
         const cfg=getEvaluationConfig(groupId);
-        tbody.innerHTML=students.map((s,i)=>{const vals=['T1','T2','T3'].map(t=>getReportStudentEvaluation(s.student_id,groupId,t)); const annual=getReportStudentAnnualAverage(s.student_id,groupId); const status=annual===null?'Pendiente':(annual>=cfg.passing_grade?'Aprobado':'Requiere seguimiento'); return `<tr class="border-b" data-report-status="${status}"><td class="p-2">${String(s.student_number||i+1).padStart(2,'0')}</td>${renderGroupReportStudentCell(s,s.student_number||i+1)}${vals.map(v=>`<td class="p-2 text-center">${reportGradeWithSource(v)}</td>`).join('')}<td class="p-2 text-center font-bold">${reportGradeDisplay(annual)}</td><td class="p-2 font-bold">${status}</td></tr>`;}).join('');
+        tbody.innerHTML=students.map((s,i)=>{const vals=['T1','T2','T3'].map(t=>getReportStudentEvaluation(s.student_id,groupId,t)); const annual=getReportStudentAnnualAverage(s.student_id,groupId); const status=annual===null?'Pendiente':(annual>=cfg.passing_grade?'Aprobado':'Requiere seguimiento'); return `<tr class="border-b" data-report-status="${status}"><td class="p-2">${String(s.student_number||i+1).padStart(2,'0')}</td>${renderGroupReportStudentCell(s,s.student_number||i+1)}${vals.map(v=>`<td class="p-2 text-center">${reportGradeWithSource(v)}</td>`).join('')}<td class="p-2 text-center font-bold">${reportAverageBadge(reportGradeDisplay(annual))}</td><td class="p-2 font-bold">${status}</td></tr>`;}).join('');
       } else {
         thead.innerHTML=`<tr class="border-b bg-slate-100"><th class="p-2">#</th><th class="p-2">Alumno</th>${acts.map(a=>`<th class="p-2 text-center">${escapeHTML(a.activity_code||a.activity_name)}</th>`).join('')}<th class="p-2 text-center">Promedio</th><th class="p-2">Estatus</th></tr>`;
         const cfg=getEvaluationConfig(groupId);
@@ -16272,7 +16284,7 @@ function renderSchedule() {
       }).join('') || '<tr><td colspan="5" class="p-4 text-center text-[#66767a]">'
         + (filter ? 'Sin actividades con este estado de entrega.' : 'Sin actividades en el periodo.') + '</td></tr>';
       const vals=['T1','T2','T3'].map(t=>getReportStudentEvaluation(studentId,groupId,t)); const annual=getReportStudentAnnualAverage(studentId,groupId); const status=annual===null?'Pendiente':(annual>=cfg.passing_grade?'Aprobado':'Requiere seguimiento');
-      document.getElementById('report-student-annual-tbody').innerHTML=`<tr>${vals.map(v=>`<td class="p-2">${reportGradeWithSource(v)}</td>`).join('')}<td class="p-2 font-bold">${reportGradeDisplay(annual)}</td><td class="p-2 font-bold">${status}</td></tr>`;
+      document.getElementById('report-student-annual-tbody').innerHTML=`<tr>${vals.map(v=>`<td class="p-2">${reportGradeWithSource(v)}</td>`).join('')}<td class="p-2 font-bold">${reportAverageBadge(reportGradeDisplay(annual))}</td><td class="p-2 font-bold">${status}</td></tr>`;
     }
 
     function csvEscape(value) {
