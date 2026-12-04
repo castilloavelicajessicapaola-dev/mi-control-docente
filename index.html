@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G485 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G486 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -1208,7 +1208,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
           <section id="g65-panel-monthly" class="g65-panel hidden space-y-4 rounded-3xl border border-[#d9e1da] bg-white p-5">
             <div>
               <h3 class="serif text-2xl font-bold">Evaluación mensual</h3>
-              <p class="mt-1 text-sm text-[#526267]">Selecciona las actividades que cuentan para el mes. Puedes incluir actividades de cualquier trimestre del grupo.</p>
+              <p class="mt-1 text-sm text-[#526267]">Selecciona las actividades del trimestre activo que cuentan para el mes.</p>
             </div>
             <div class="flex flex-wrap items-end gap-3">
               <label class="text-sm font-semibold">Mes de evaluación
@@ -1218,7 +1218,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               <button type="button" id="monthly-eval-clear" class="rounded-lg border px-3 py-2 text-sm font-semibold" onclick="changeMonthlyEvaluationSelection(false)">Quitar selección</button>
             </div>
             <fieldset class="rounded-xl border border-[#d9e1da] p-3">
-              <legend class="px-2 text-sm font-semibold">Actividades de este grupo</legend>
+              <legend id="monthly-eval-legend" class="px-2 text-sm font-semibold">Actividades del trimestre activo</legend>
               <div id="monthly-eval-activities" class="max-h-64 space-y-1 overflow-y-auto" onchange="toggleMonthlyEvaluationActivity(event)"></div>
             </fieldset>
             <div class="flex flex-wrap items-center gap-3">
@@ -16198,13 +16198,18 @@ function renderSchedule() {
       const month = document.getElementById('monthly-eval-month').value;
       if (!group || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return null;
       const key = 'monthly_evaluation::'+JSON.stringify([group.group_id,month]);
-      const activities = getOrderedReportActivities(group.group_id,'ANNUAL');
+      const term = getPendingAcademicTrimester();
+      const scope = key+'::'+term;
+      const activities = getOrderedReportActivities(group.group_id,term);
+      const availableIds = new Set(activities.map(activity=>activity.activity_id));
       const saved = localData.settings[key];
-      const storedIds = new Set(Array.isArray(saved) ? saved : []);
-      const draft = monthlyEvaluationDrafts.get(key) ?? storedIds;
-      const ids = new Set(activities.filter(activity=>draft.has(activity.activity_id)).map(activity=>activity.activity_id));
+      const allStoredIds = Array.isArray(saved) ? saved : [];
+      const storedIds = new Set(allStoredIds.filter(id=>availableIds.has(id)));
+      const otherIds = allStoredIds.filter(id=>!availableIds.has(id));
+      const draft = monthlyEvaluationDrafts.get(scope) ?? storedIds;
+      const ids = new Set([...draft].filter(id=>availableIds.has(id)));
       const dirty = ids.size!==storedIds.size || [...ids].some(id=>!storedIds.has(id));
-      return {group,month,key,activities,ids,dirty};
+      return {group,month,key,term,scope,activities,ids,dirty,otherIds};
     }
 
     function renderClassroomMonthlyEvaluation() {
@@ -16214,6 +16219,8 @@ function renderSchedule() {
         month.dataset.initialized = 'true';
       }
       const context = monthlyEvaluationContext();
+      const legend = document.getElementById('monthly-eval-legend');
+      legend.textContent = context ? 'Actividades del trimestre activo · '+context.term : 'Actividades del trimestre activo';
       const list = document.getElementById('monthly-eval-activities');
       list.replaceChildren();
       for (const activity of context?.activities ?? []) {
@@ -16231,7 +16238,7 @@ function renderSchedule() {
         label.append(check,text);
         list.append(label);
       }
-      if (!list.childElementCount) list.textContent = context ? 'Aún no hay actividades en este grupo.' : 'Elige un mes de evaluación.';
+      if (!list.childElementCount) list.textContent = context ? 'No hay actividades del trimestre activo en este grupo.' : 'Elige un mes de evaluación.';
       renderMonthlyEvaluationResults(context);
     }
 
@@ -16277,7 +16284,7 @@ function renderSchedule() {
       if (!context || monthlyEvaluationsSaving.has(context.key)) return;
       if (check.checked) context.ids.add(check.value);
       else context.ids.delete(check.value);
-      monthlyEvaluationDrafts.set(context.key,context.ids);
+      monthlyEvaluationDrafts.set(context.scope,context.ids);
       renderMonthlyEvaluationResults(monthlyEvaluationContext());
     }
 
@@ -16286,10 +16293,10 @@ function renderSchedule() {
       if (!context || monthlyEvaluationsSaving.has(context.key)) return;
       if (addDueDates) {
         const due = context.activities.filter(activity=>String(activity.due_date||'').slice(0,7)===context.month);
-        if (!due.length) return showToast('Ninguna actividad vence en este mes.');
+        if (!due.length) return showToast('Ninguna actividad del trimestre activo vence en este mes.');
         for (const activity of due) context.ids.add(activity.activity_id);
       } else context.ids.clear();
-      monthlyEvaluationDrafts.set(context.key,context.ids);
+      monthlyEvaluationDrafts.set(context.scope,context.ids);
       renderClassroomMonthlyEvaluation();
     }
 
@@ -16299,10 +16306,10 @@ function renderSchedule() {
       monthlyEvaluationsSaving.add(context.key);
       renderClassroomMonthlyEvaluation();
       try {
-        const value = [...context.ids];
+        const value = [...new Set([...context.otherIds,...context.ids])];
         await dbPut('settings',{key:context.key,value});
         localData.settings[context.key] = value;
-        monthlyEvaluationDrafts.delete(context.key);
+        monthlyEvaluationDrafts.delete(context.scope);
         showToast('Selección mensual guardada.');
       } catch (error) {
         console.error('Evaluación mensual',error);
