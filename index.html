@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G482 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G483 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -7409,7 +7409,10 @@ function g65RenderWork(){
     }
 
     function getClassroomStudentEvaluation(student, group, term) {
-      const evaluation = getReportStudentEvaluation(student.student_id, group.group_id, term);
+      const reported = getSavedSecretariatGrade(student.student_id, group.group_id, term);
+      if (reported !== null) return {average:reported, source:'Secretaría'};
+      const evaluation = getStudentTrimesterEvaluation(student.student_id, group.group_id, term, false);
+      evaluation.source = evaluation.average === null ? 'Sin calificación' : 'Cuaderno';
       if (evaluation.average !== null) return evaluation;
 
       const latest = studentTransfers(student).at(-1);
@@ -9163,15 +9166,13 @@ function renderStudentManageList() {
       const cfg=getEvaluationConfig(ctx.groupId);
 
       if(ctx.type==='GROUP_SUMMARY'){
-        const avg=getGroupAcademicAverage(ctx.groupId,ctx.period);
+        const avg=getGroupAcademicAverage(ctx.groupId,ctx.period,true);
         const att=calculateAttendancePercentage((localData.attendance||[]).filter(a=>a.group_id===ctx.groupId));
-        const activities=(localData.activities||[]).filter(a=>a.group_id===ctx.groupId&&(ctx.period==='ANNUAL'||a.trimester===ctx.period)&&(a.status||'ACTIVE')==='ACTIVE');
-        const ids=new Set(activities.map(a=>a.activity_id));
-        const se=(localData.activity_results||[]).filter(r=>ids.has(r.activity_id)&&r.delivery_status==='SE').length;
+        const se=getAcademicDeliveryRecords([ctx.groupId],groupStudents,ctx.period).SE.length;
         const rec=(localData.recovery_plans||[]).filter(r=>r.group_id===ctx.groupId&&(ctx.period==='ANNUAL'||r.trimester===ctx.period)&&['PENDING','IN_PROGRESS'].includes(r.status)).length;
         const follow=(localData.observations||[]).filter(o=>o.group_id===ctx.groupId&&(o.status||'OPEN')!=='CLOSED').length;
         const rows=groupStudents.map((s,i)=>{
-          const ev=ctx.period==='ANNUAL'?getAnnualAverageForStudent(s.student_id,ctx.groupId):getStudentTrimesterEvaluation(s.student_id,ctx.groupId,ctx.period,false).average;
+          const ev=ctx.period==='ANNUAL'?getReportStudentAnnualAverage(s.student_id,ctx.groupId):getReportStudentEvaluation(s.student_id,ctx.groupId,ctx.period).average;
           return `<tr><td class="p-2">${escapeHTML(String(s.student_number||i+1))}</td><td class="p-2">${escapeHTML(s.full_name||'')}</td><td class="p-2">${periodGradeDisplay(ev,ctx.period,'—')}</td><td class="p-2">${escapeHTML(ev===null?'Pendiente':ev>=cfg.passing_grade?'Aprobado':'Seguimiento')}</td></tr>`;
         }).join('');
         return head+`<div class="grid grid-cols-2 md:grid-cols-6 gap-2 mb-5">${automaticReportCard('Alumnos',groupStudents.length)}${automaticReportCard('Asistencia',att===null?'—':Math.round(att)+'%')}${automaticReportCard('Promedio',avg===null?'—':avg.toFixed(1))}${automaticReportCard('SE',se)}${automaticReportCard('Recuperación',rec)}${automaticReportCard('Seguimientos',follow)}</div><div class="overflow-x-auto"><table class="w-full text-sm"><thead class="bg-slate-100"><tr><th class="p-2">#</th><th class="p-2">Alumno</th><th class="p-2">Promedio</th><th class="p-2">Estado</th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -9179,16 +9180,16 @@ function renderStudentManageList() {
 
       if(ctx.type==='TRIMESTER'){
         if(ctx.period==='ANNUAL') return head+'<div class="rounded-xl bg-amber-50 border border-amber-200 p-4 text-sm">Selecciona T1, T2 o T3 para un reporte de cierre trimestral.</div>';
-        const data=groupStudents.map(s=>getStudentTrimesterEvaluation(s.student_id,ctx.groupId,ctx.period,false));
+        const data=groupStudents.map(s=>getReportStudentEvaluation(s.student_id,ctx.groupId,ctx.period));
         const noAvg=data.filter(x=>x.average===null).length;
         const below=data.filter(x=>x.average!==null&&x.average<cfg.passing_grade).length;
-        const se=groupStudents.reduce((n,s)=>n+getStudentPeriodMissingCount(s.student_id,ctx.groupId,ctx.period),0);
-        const ungraded=groupStudents.reduce((n,s)=>n+getTrimesterReviewUngradedCount(s.student_id,ctx.groupId,ctx.period),0);
+        const se=groupStudents.reduce((n,s)=>n+getReportActivityRows(s.student_id,ctx.groupId,ctx.period).filter(row=>row.status==='SE').length,0);
+        const ungraded=groupStudents.reduce((n,s)=>n+getReportActivityRows(s.student_id,ctx.groupId,ctx.period).filter(row=>row.grade===null).length,0);
         const closure=(localData.academic_closures||[]).find(c=>c.group_id===ctx.groupId&&c.trimester===ctx.period&&c.status==='CLOSED');
         const rows=groupStudents.map((s,i)=>{
-          const ev=getStudentTrimesterEvaluation(s.student_id,ctx.groupId,ctx.period,false);
+          const ev=getReportStudentEvaluation(s.student_id,ctx.groupId,ctx.period);
           const rec=(localData.recovery_plans||[]).find(r=>r.student_id===s.student_id&&r.group_id===ctx.groupId&&r.trimester===ctx.period);
-          return `<tr><td class="p-2">${escapeHTML(String(s.student_number||i+1))}</td><td class="p-2">${escapeHTML(s.full_name||'')}</td><td class="p-2">${trimesterGradeDisplay(ev.average)}</td><td class="p-2">${getStudentPeriodMissingCount(s.student_id,ctx.groupId,ctx.period)}</td><td class="p-2">${getTrimesterReviewUngradedCount(s.student_id,ctx.groupId,ctx.period)}</td><td class="p-2">${escapeHTML(rec?.status||'—')}</td></tr>`;
+          return `<tr><td class="p-2">${escapeHTML(String(s.student_number||i+1))}</td><td class="p-2">${escapeHTML(s.full_name||'')}</td><td class="p-2">${trimesterGradeDisplay(ev.average)}</td><td class="p-2">${getReportActivityRows(s.student_id,ctx.groupId,ctx.period).filter(row=>row.status==='SE').length}</td><td class="p-2">${getReportActivityRows(s.student_id,ctx.groupId,ctx.period).filter(row=>row.grade===null).length}</td><td class="p-2">${escapeHTML(rec?.status||'—')}</td></tr>`;
         }).join('');
         return head+`<div class="grid grid-cols-2 md:grid-cols-5 gap-2 mb-5">${automaticReportCard('Sin promedio',noAvg)}${automaticReportCard('Bajo aprobatoria',below)}${automaticReportCard('SE',se)}${automaticReportCard('Sin calificar',ungraded)}${automaticReportCard('Cierre',closure?'Cerrado':'Abierto')}</div><div class="overflow-x-auto"><table class="w-full text-sm"><thead class="bg-slate-100"><tr><th class="p-2">#</th><th class="p-2">Alumno</th><th class="p-2">Promedio</th><th class="p-2">SE</th><th class="p-2">Sin calificar</th><th class="p-2">Recuperación</th></tr></thead><tbody>${rows}</tbody></table></div>`;
       }
@@ -9202,16 +9203,12 @@ function renderStudentManageList() {
       }
 
       if(ctx.type==='DELIVERIES'){
-        const activities=(localData.activities||[]).filter(a=>a.group_id===ctx.groupId&&(ctx.period==='ANNUAL'||a.trimester===ctx.period)&&(a.status||'ACTIVE')==='ACTIVE');
         const rows=groupStudents.map((s,i)=>{
           const counts={AT:0,TA:0,JU:0,SE:0,NONE:0,UNGRADED:0};
-          activities.forEach(a=>{
-            const r=(localData.activity_results||[]).find(x=>x.activity_id===a.activity_id&&x.student_id===s.student_id);
-            const st=r?.delivery_status||'';
-            if(st==='AT')counts.AT++; else if(st==='TA')counts.TA++; else if(st==='JU')counts.JU++; else if(st==='SE')counts.SE++; else counts.NONE++;
-            const has=!!r&&r.grade!==null&&r.grade!==undefined&&r.grade!=='';
-            if(r&&st&&st!=='SE'&&!has)counts.UNGRADED++;
-          });
+          for (const {status,grade} of getReportActivityRows(s.student_id,ctx.groupId,ctx.period)) {
+            counts[Object.hasOwn(counts,status)?status:'NONE']++;
+            if (grade===null) counts.UNGRADED++;
+          }
           return `<tr><td class="p-2">${escapeHTML(String(s.student_number||i+1))}</td><td class="p-2">${escapeHTML(s.full_name||'')}</td><td class="p-2">${counts.AT}</td><td class="p-2">${counts.TA}</td><td class="p-2">${counts.JU}</td><td class="p-2">${counts.SE}</td><td class="p-2">${counts.NONE}</td><td class="p-2">${counts.UNGRADED}</td></tr>`;
         }).join('');
         return head+`<div class="overflow-x-auto"><table class="w-full text-sm"><thead class="bg-slate-100"><tr><th class="p-2">#</th><th class="p-2">Alumno</th><th class="p-2">AT</th><th class="p-2">TA</th><th class="p-2">JU</th><th class="p-2">SE</th><th class="p-2">Sin estado</th><th class="p-2">Sin calificar</th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -9700,11 +9697,12 @@ function renderStudentManageList() {
       const annual=(forReport?getReportStudentAnnualAverage:getAnnualAverageForStudent)(student.student_id,groupId);
       const periodAverage=period==='ANNUAL'?annual:({T1:t1.average,T2:t2.average,T3:t3.average}[period]??null);
 
-      const se=period==='ANNUAL'
+      const reportActivities=forReport?getReportActivityRows(student.student_id,groupId,period):null;
+      const se=reportActivities ? reportActivities.filter(row=>row.status==='SE').length : period==='ANNUAL'
         ? (localData.activity_results||[]).filter(r=>r.student_id===student.student_id&&r.group_id===groupId&&r.delivery_status==='SE').length
         : getStudentPeriodMissingCount(student.student_id,groupId,period);
 
-      const ungraded=period==='ANNUAL'
+      const ungraded=reportActivities ? reportActivities.filter(row=>row.grade===null).length : period==='ANNUAL'
         ? ['T1','T2','T3'].reduce((n,t)=>n+getTrimesterReviewUngradedCount(student.student_id,groupId,t),0)
         : getTrimesterReviewUngradedCount(student.student_id,groupId,period);
 
@@ -14827,14 +14825,31 @@ function renderSchedule() {
       return secretariatIsRecordedGrade(grade) ? grade : null;
     }
 
+    function reportActivityResult(activity, result) {
+      const status = String(result?.delivery_status ?? '').trim();
+      const raw = result?.grade;
+      const grade = raw === null || raw === undefined || String(raw).trim() === '' ? null : normalizeActivityGrade(activity, raw);
+      const assumed = grade === null && (!status || status === 'SE');
+      return assumed ? {grade:5,status:'SE'} : {grade,status};
+    }
+
+    function getReportActivityRows(studentId, groupId, period, activities = getOrderedReportActivities(groupId, period)) {
+      const results = new Map(localData.activity_results.filter(result => result.student_id === studentId)
+        .map(result => [result.activity_id, result]));
+      return activities.map(activity => ({activity, ...reportActivityResult(activity, results.get(activity.activity_id))}));
+    }
+
     function getReportStudentEvaluation(studentId,groupId,term) {
       const reported=getSavedSecretariatGrade(studentId,groupId,term);
       if (reported !== null) {
         return {average:reported,status:reported>=getEvaluationConfig(groupId).passing_grade?'PASS':'FOLLOW_UP',
           source:'Secretaría'};
       }
-      const calculated=getStudentTrimesterEvaluation(studentId,groupId,term,false);
-      return {...calculated,source:calculated.average===null?'Sin calificación':'Cuaderno'};
+      const rows = getReportActivityRows(studentId,groupId,term);
+      const average = rows.length && rows.every(row => row.grade !== null)
+        ? rows.reduce((sum,row) => sum+row.grade,0) / rows.length : null;
+      const status = average === null ? 'PENDING' : average >= getEvaluationConfig(groupId).passing_grade ? 'PASS' : 'FOLLOW_UP';
+      return {average,status,source:average === null ? 'Sin calificación' : 'Por actividades'};
     }
 
     function getReportStudentAnnualAverage(studentId,groupId) {
@@ -15158,7 +15173,9 @@ function renderSchedule() {
       const atts = useSelectedGroup ? localData.attendance.filter(a=>a.group_id===groupId) : localData.attendance.filter(a=>cycleGroupIds.has(a.group_id));
       const attPct = calculateAttendancePercentage(atts);
       const groupAvg = useSelectedGroup ? getGroupAcademicAverage(groupId,period,true) : (()=>{ const vals=reportGroups.map(g=>getGroupAcademicAverage(g.group_id,period,true)).filter(v=>v!==null); return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null; })();
-      const missing = useSelectedGroup ? localData.activity_results.filter(r=>r.group_id===groupId && r.delivery_status==='SE').length : localData.activity_results.filter(r=>cycleGroupIds.has(r.group_id) && r.delivery_status==='SE').length;
+      const deliveryGroupIds = useSelectedGroup ? [groupId] : cycleGroupIds;
+      const deliveryStudents = type === 'STUDENT' ? students.filter(student=>student.student_id===studentId) : students;
+      const missing = getAcademicDeliveryRecords(deliveryGroupIds,deliveryStudents,period).SE.length;
       document.getElementById('report-total-students').textContent = students.length || '—';
       document.getElementById('report-avg-attendance').textContent = attPct===null?'—':`${Math.round(attPct)}%`;
       document.getElementById('report-avg-grade').textContent = groupAvg===null?'—':groupAvg.toFixed(1);
@@ -15791,17 +15808,17 @@ function renderSchedule() {
     function getStudentAverageDecline(studentId, groupId, period) {
       if (!['T2','T3'].includes(period)) return null;
       const previous = period === 'T2' ? 'T1' : 'T2';
-      const cur = getStudentTrimesterEvaluation(studentId, groupId, period, false).average;
-      const prev = getStudentTrimesterEvaluation(studentId, groupId, previous, false).average;
+      const cur = getReportStudentEvaluation(studentId, groupId, period).average;
+      const prev = getReportStudentEvaluation(studentId, groupId, previous).average;
       if (cur === null || prev === null) return null;
       return { decline: prev - cur, current: cur, previous: prev, previous_period: previous };
     }
 
     function buildStudentAnalytics(student, groupId, period, attendanceThreshold, missingThreshold) {
       const attSummary = getStudentAttendanceSummary(student.student_id);
-      const average = period === 'ANNUAL' ? getAnnualAverageForStudent(student.student_id, groupId) : getStudentTrimesterEvaluation(student.student_id, groupId, period, false).average;
+      const average = period === 'ANNUAL' ? getReportStudentAnnualAverage(student.student_id, groupId) : getReportStudentEvaluation(student.student_id, groupId, period).average;
       const cfg = getEvaluationConfig(groupId);
-      const missing = getStudentPeriodMissingCount(student.student_id, groupId, period);
+      const missing = getReportActivityRows(student.student_id,groupId,period).filter(row=>row.status==='SE').length;
       const openFollowups = getStudentOpenFollowupCount(student.student_id);
       const recoveryPending = getStudentRecoveryPending(student.student_id, groupId, period);
       const decline = getStudentAverageDecline(student.student_id, groupId, period);
@@ -16116,14 +16133,16 @@ function renderSchedule() {
       return status ? deliveryStatusLabel(status) : 'Sin registro de entrega';
     }
 
-    function renderGroupReportActivityCell(result) {
-      const hasGrade = result && result.grade !== null && result.grade !== undefined && result.grade !== '';
-      const status = String(result?.delivery_status ?? '').trim();
-      const ungraded = hasGrade ? '' : ' data-missing-grade';
+    function renderGroupReportActivityCell({grade,status}) {
+      const ungraded = grade === null ? ' data-missing-grade' : '';
       const delivery = status === 'SE' ? ' data-missing-delivery' : (!status ? ' data-unrecorded-delivery' : '');
-      const grade = hasGrade ? Number(result.grade).toFixed(1) : '—';
-      return `<td class="p-2 text-center"${ungraded}${delivery}>${grade}<small data-report-delivery hidden>${escapeHTML(groupReportDeliveryLabel(status))}</small></td>`;
+      const value = grade === null ? '—' : grade.toFixed(1);
+      const label = escapeHTML(groupReportDeliveryLabel(status));
+      const missingStyle = status === 'SE' ? ' style="background-color:#fef2f2;color:#991b1b;font-weight:700"' : '';
+      const deliveryLabel = status === 'SE' ? '<small style="display:block">'+label+'</small>' : '<small data-report-delivery hidden>'+label+'</small>';
+      return `<td class="p-2 text-center"${ungraded}${delivery}${missingStyle}>${value}${deliveryLabel}</td>`;
     }
+
 
     function reportGradeWithSource(evaluation) {
       const grade=trimesterGradeDisplay(evaluation.average);
@@ -16142,7 +16161,7 @@ function renderSchedule() {
       } else {
         thead.innerHTML=`<tr class="border-b bg-slate-100"><th class="p-2">#</th><th class="p-2">Alumno</th>${acts.map(a=>`<th class="p-2 text-center">${escapeHTML(a.activity_code||a.activity_name)}</th>`).join('')}<th class="p-2 text-center">Promedio</th><th class="p-2">Estatus</th></tr>`;
         const cfg=getEvaluationConfig(groupId);
-        tbody.innerHTML=students.map((s,i)=>{const ev=getReportStudentEvaluation(s.student_id,groupId,period); const status=ev.average===null?'Pendiente':(ev.average>=cfg.passing_grade?'Aprobado':'Requiere seguimiento'); const cells=acts.map(a=>renderGroupReportActivityCell(localData.activity_results.find(x=>x.activity_id===a.activity_id&&x.student_id===s.student_id))).join(''); return `<tr class="border-b" data-report-status="${status}"><td class="p-2">${String(s.student_number||i+1).padStart(2,'0')}</td>${renderGroupReportStudentCell(s,s.student_number||i+1)}${cells}<td class="p-2 text-center font-bold">${reportGradeWithSource(ev)}</td><td class="p-2 font-bold">${status}</td></tr>`;}).join('');
+        tbody.innerHTML=students.map((s,i)=>{const ev=getReportStudentEvaluation(s.student_id,groupId,period); const status=ev.average===null?'Pendiente':(ev.average>=cfg.passing_grade?'Aprobado':'Requiere seguimiento'); const cells=getReportActivityRows(s.student_id,groupId,period,acts).map(renderGroupReportActivityCell).join(''); return `<tr class="border-b" data-report-status="${status}"><td class="p-2">${String(s.student_number||i+1).padStart(2,'0')}</td>${renderGroupReportStudentCell(s,s.student_number||i+1)}${cells}<td class="p-2 text-center font-bold">${reportGradeWithSource(ev)}</td><td class="p-2 font-bold">${status}</td></tr>`;}).join('');
       }
       const search = document.getElementById('report-group-student-search');
       const scope = JSON.stringify([resolveReportCycleYear(), groupId]);
@@ -16223,15 +16242,11 @@ function renderSchedule() {
 
     function getStudentReportActivities(studentId, groupId, period) {
       const filter = document.getElementById('report-student-delivery-filter').value;
-      const results = new Map(localData.activity_results.filter(result => result.student_id === studentId)
-        .map(result => [result.activity_id, result]));
-      const activities = getOrderedReportActivities(groupId, period);
-      const matching = activities.map(activity => {
-        const result = results.get(activity.activity_id);
-        return {activity, result, status:String(result?.delivery_status ?? '').trim()};
-      }).filter(({status}) => !filter || status === (filter === 'UNRECORDED' ? '' : filter));
+      const activities = getReportActivityRows(studentId, groupId, period);
+      const matching = activities.filter(({status}) => !filter || status === (filter === 'UNRECORDED' ? '' : filter));
       return {filter, matching, total:activities.length};
     }
+
 
     function renderStudentReport(studentId,groupId,period,cfg) {
       const s=localData.students.find(x=>x.student_id===studentId); if(!s) return;
@@ -16246,14 +16261,13 @@ function renderSchedule() {
       document.getElementById('report-student-delivery-status').textContent = filter
         ? matching.length+' de '+total+' actividades · '+filterLabel : '';
       const tbody = document.getElementById('report-student-activities-tbody');
-      tbody.innerHTML = matching.map(({activity, result, status}) => {
-        const grade = result?.grade;
+      tbody.innerHTML = matching.map(({activity, grade, status}) => {
         return `<tr class="border-b">
           <td class="p-2 font-bold">${escapeHTML(activity.activity_code||'—')}</td>
           <td class="p-2">${escapeHTML(activity.activity_name)}</td>
           <td class="p-2">${escapeHTML(activityTypeLabel(activity.activity_type))}</td>
-          <td class="p-2">${escapeHTML(deliveryStatusLabel(status))}</td>
-          <td class="p-2">${grade===undefined||grade===null||grade===''?'—':Number(grade).toFixed(1)}</td>
+          <td class="p-2"${status==='SE'?' style="color:#991b1b;background-color:#fef2f2;font-weight:700"':''}>${escapeHTML(deliveryStatusLabel(status))}</td>
+          <td class="p-2"${status==='SE'?' style="color:#991b1b;background-color:#fef2f2;font-weight:700"':''}>${grade===null?'—':grade.toFixed(1)}</td>
         </tr>`;
       }).join('') || '<tr><td colspan="5" class="p-4 text-center text-[#66767a]">'
         + (filter ? 'Sin actividades con este estado de entrega.' : 'Sin actividades en el periodo.') + '</td></tr>';
@@ -16287,9 +16301,9 @@ function renderSchedule() {
         const rows=[['Alumno','Grupo','Periodo','Actividad','Tipo','Entrega','Calificación','Turno','Escuela','Código']];
         const {filter, matching} = getStudentReportActivities(sid, groupId, period);
         if (filter && !matching.length) return showToast('Sin actividades con este estado de entrega para exportar.');
-        for(const {activity, result, status} of matching){
+        for(const {activity, grade, status} of matching){
           rows.push([student.full_name,group?formatGradeDisplay(group.grade,group.group_name):'',period,activity.activity_name,
-            activity.activity_type,status,result?.grade??'',shift,school?.school_name||'',activity.activity_code||'']);
+            activity.activity_type,status,grade??'',shift,school?.school_name||'',activity.activity_code||'']);
         }
         if(rows.length===1) rows.push([student.full_name,group?formatGradeDisplay(group.grade,group.group_name):'',period,'','','','',shift,school?.school_name||'','']);
         const evaluations=['T1','T2','T3'].map(term=>getReportStudentEvaluation(sid,groupId,term));
@@ -16319,7 +16333,7 @@ function renderSchedule() {
       if(period==='ANNUAL'){
         const rows=[['Número','Alumno','T1','T2','T3','Promedio anual','Estatus','Origen T1','Origen T2','Origen T3']]; const cfg=getEvaluationConfig(groupId); students.forEach((s,i)=>{const vals=['T1','T2','T3'].map(t=>getReportStudentEvaluation(s.student_id,groupId,t)); const ann=getReportStudentAnnualAverage(s.student_id,groupId); rows.push([s.student_number||i+1,s.full_name,...vals.map(v=>trimesterGradeDisplay(v.average,'')),ann===null?'':ann.toFixed(1),ann===null?'Pendiente':(ann>=cfg.passing_grade?'Aprobado':'Requiere seguimiento'),...vals.map(v=>v.source)]);}); g119DownloadAcademicCSV(`concentrado_${formatGradeDisplay(group.grade,group.group_name).replace(/\s+/g,'_')}_${resolveReportCycleYear()}_ANUAL.csv`,rows,matchingIds);
       } else {
-        const acts=getOrderedReportActivities(groupId,period); const rows=[['Número','Alumno',...acts.map(a=>a.activity_code||a.activity_name),'Promedio','Origen de la nota']]; students.forEach((s,i)=>{const vals=acts.map(a=>{const r=localData.activity_results.find(x=>x.activity_id===a.activity_id&&x.student_id===s.student_id); return r&&r.grade!==null&&r.grade!==undefined&&r.grade!==''?r.grade:'';}); const grade=getReportStudentEvaluation(s.student_id,groupId,period); rows.push([s.student_number||i+1,s.full_name,...vals,trimesterGradeDisplay(grade.average,''),grade.source]);}); g119DownloadAcademicCSV(`concentrado_${formatGradeDisplay(group.grade,group.group_name).replace(/\s+/g,'_')}_${resolveReportCycleYear()}_${period}.csv`,rows,matchingIds);
+        const acts=getOrderedReportActivities(groupId,period); const rows=[['Número','Alumno',...acts.map(a=>a.activity_code||a.activity_name),'Promedio','Origen de la nota','Actividades sin entregar']]; students.forEach((s,i)=>{const activityRows=getReportActivityRows(s.student_id,groupId,period,acts); const vals=activityRows.map(row=>row.grade??''); const grade=getReportStudentEvaluation(s.student_id,groupId,period); rows.push([s.student_number||i+1,s.full_name,...vals,trimesterGradeDisplay(grade.average,''),grade.source,activityRows.filter(row=>row.status==='SE').map(row=>row.activity.activity_code||row.activity.activity_name).join(' | ')]);}); g119DownloadAcademicCSV(`concentrado_${formatGradeDisplay(group.grade,group.group_name).replace(/\s+/g,'_')}_${resolveReportCycleYear()}_${period}.csv`,rows,matchingIds);
       }
     }
 
@@ -20571,21 +20585,23 @@ function g120AcademicAttendancePie(records, note) {
 function getAcademicDeliveryRecords(groupIds, students, period) {
   const activities = new Map();
   for (const groupId of groupIds) {
-    for (const activity of getOrderedReportActivities(groupId, period)) {
-      activities.set(activity.activity_id, {activity, groupId, order:activities.size});
-    }
+    activities.set(groupId, getOrderedReportActivities(groupId, period).map((activity,order)=>({activity,groupId,order})));
   }
-  const roster = new Map(students.map(student => [student.student_id, student]));
-  const records = {AT:[], TA:[], JU:[], SE:[]};
+  const results = new Map(students.map(student=>[student.student_id,new Map()]));
   for (const result of localData.activity_results) {
-    const entry = activities.get(result.activity_id);
-    const student = roster.get(result.student_id);
-    if (!entry || !student || student.group_id !== entry.groupId) continue;
-    const status = String(result.delivery_status ?? '').trim();
-    if (Object.hasOwn(records, status)) records[status].push({student, ...entry});
+    results.get(result.student_id)?.set(result.activity_id,result);
+  }
+  const records = {AT:[], TA:[], JU:[], SE:[]};
+  for (const student of students) {
+    for (const entry of activities.get(student.group_id)||[]) {
+      const {activity} = entry;
+      const {status} = reportActivityResult(activity,results.get(student.student_id).get(activity.activity_id));
+      if (Object.hasOwn(records,status)) records[status].push({student,...entry});
+    }
   }
   return records;
 }
+
 
 function g120AcademicDeliveryPie(records, showActivityLinks = false) {
   const counts = Object.fromEntries(Object.entries(records).map(([status, rows]) => [status, rows.length]));
@@ -20594,7 +20610,7 @@ function g120AcademicDeliveryPie(records, showActivityLinks = false) {
     {label:deliveryStatusLabel('TA'), value:counts.TA, color:'#b45309'},
     {label:deliveryStatusLabel('JU'), value:counts.JU, color:'#4f62a3'},
     {label:deliveryStatusLabel('SE'), value:counts.SE, color:'#b54355'}
-  ], {totalLabel:'Registros', note:'Incluye estados capturados en actividades activas del periodo.'});
+  ], {totalLabel:'Registros', note:'Incluye las actividades sin registro como Sin entregar.'});
   if (!showActivityLinks) return chart;
 
   const selected = document.getElementById('report-student-delivery-filter').value;
@@ -20658,7 +20674,7 @@ function g120AcademicCharts() {
   if (host.hidden) return;
   const period = document.getElementById('report-trimester-select')?.value || 'T1';
   const heading = '<h3>Gráficas del reporte académico</h3><p>Calificaciones del periodo '
-    + escapeHTML(period==='ANNUAL'?'anual':period) + '. Los valores sin calificación se conservan como pendientes.</p>';
+    + escapeHTML(period==='ANNUAL'?'anual':period) + '. Las notas se muestran sobre 10. Una actividad sin registro cuenta como 5 y Sin entregar. Una entrega registrada sin nota queda pendiente de calificar.</p>';
   const counts = {above:0, below:0, pending:0};
 
   if (type === 'GLOBAL') {
@@ -23009,10 +23025,10 @@ const g181Help=document.createElement('p');g181Help.id='g181-grade-help';g181Hel
 g131Topics.push({id:'grade-keyboard-entry',title:'Capturar calificaciones con teclado',intro:'El cuaderno permite capturar varios dígitos y decimales y avanzar por la misma actividad.',steps:['Escribe la calificación dentro de la escala. Puedes usar 10, 8.75, 0 o dejar vacío; no se redondea durante la captura.','Pulsa Enter para pasar al siguiente alumno o Mayús + Enter para regresar. Si el valor es inválido, corrígelo antes de avanzar. Tab conserva su recorrido habitual.','Pulsa Guardar cambios y espera Guardado verificado. La navegación con Enter solo prepara borradores; no guarda ni cambia de actividad.'],note:'Los campos y filas no se reconstruyen mientras escribes o navegas. Se conservan los controles de entrega y los mensajes de guardado existentes.',tags:'calificación decimales teclado enter mayús varios dígitos captura borrador guardar',related:['grades','save-status','persistence-check']});
 </script><script id="g182-student-integral-module">/* Standalone student report with explicit, independent date and trimester scopes. */
 const g182AttendanceLabels={P:'Presente',R:'Retardo',F:'Falta',FJ:'Falta justificada',RJ:'Retardo justificado',SA:'Salida anticipada'};
-function g182Report(data,records,state,options={}){if(!data?.student||!data.group)throw Error('Selecciona un alumno con grupo.');const from=options.from||'',to=options.to||'',period=['ALL','T1','T2','T3'].includes(options.period)?options.period:'ALL';if(from&&!g125DateValid(from)||to&&!g125DateValid(to)||from&&to&&from>to)throw Error('Revisa las fechas: deben ser válidas y la inicial no puede ser posterior a la final.');const student=options.numbersOnly?g160Student(data.student):{...data.student},own=records.filter(row=>row.student_id===student.student_id&&row.group_id===data.group.group_id),attendance=own.filter(row=>g125DateValid(row.attendance_date)&&(!from||row.attendance_date>=from)&&(!to||row.attendance_date<=to)).map(row=>({date:row.attendance_date,status:row.attendance_status})).sort((a,b)=>a.date.localeCompare(b.date)),counts=Object.fromEntries(Object.keys(g182AttendanceLabels).map(key=>[key,0]));for(const row of attendance)if(Object.hasOwn(counts,row.status))counts[row.status]++;const dates=Object.keys(state.sessions||{}).filter(date=>g125DateValid(date)&&(!from||date>=from)&&(!to||date<=to)).sort(),stats=g117Stats(state,dates),participations=stats.students.get(student.student_id)||{individual:0,team:0,total:0},activities=(data.activityRows||[]).filter(row=>(period==='ALL'||(row.activity.trimester||'T1')===period)&&row.activity.group_id===data.group.group_id&&(row.activity.status||'ACTIVE')==='ACTIVE').map(({activity:a,result:r},index)=>({period:a.trimester||'T1',code:options.numbersOnly?'—':a.activity_code||'',name:options.numbersOnly?'Actividad '+(index+1):a.activity_name||'',due:g125DateValid(String(a.due_date||''))?a.due_date:'',max:a.max_grade??10,grade:g151HasGrade(r)?r.grade:null,delivery:r?.delivery_status||''}));return {student:{full_name:student.full_name,student_number:student.student_number},group:{...data.group},school:{school_name:data.school?.school_name||''},from,to,period,numbersOnly:!!options.numbersOnly,attendance,counts,percentage:calculateAttendancePercentage(attendance.map(row=>({attendance_status:row.status}))),invalidDates:own.filter(row=>!g125DateValid(row.attendance_date)).length,participations:{individual:participations.individual,team:participations.team,total:participations.total},activities,evaluations:(data.evaluations||[]).filter(row=>period==='ALL'||row.trimester===period).map(row=>{const grade=getReportStudentEvaluation(student.student_id,data.group.group_id,row.trimester);return {trimester:row.trimester,average:grade.average,source:grade.source,closed:!!row.closure};}),annual:getReportStudentAnnualAverage(student.student_id,data.group.group_id),at:new Date().toLocaleString('es-MX'),pending:typeof g134Pending==='function'&&g134Pending()};}
+function g182Report(data,records,state,options={}){if(!data?.student||!data.group)throw Error('Selecciona un alumno con grupo.');const from=options.from||'',to=options.to||'',period=['ALL','T1','T2','T3'].includes(options.period)?options.period:'ALL';if(from&&!g125DateValid(from)||to&&!g125DateValid(to)||from&&to&&from>to)throw Error('Revisa las fechas: deben ser válidas y la inicial no puede ser posterior a la final.');const student=options.numbersOnly?g160Student(data.student):{...data.student},own=records.filter(row=>row.student_id===student.student_id&&row.group_id===data.group.group_id),attendance=own.filter(row=>g125DateValid(row.attendance_date)&&(!from||row.attendance_date>=from)&&(!to||row.attendance_date<=to)).map(row=>({date:row.attendance_date,status:row.attendance_status})).sort((a,b)=>a.date.localeCompare(b.date)),counts=Object.fromEntries(Object.keys(g182AttendanceLabels).map(key=>[key,0]));for(const row of attendance)if(Object.hasOwn(counts,row.status))counts[row.status]++;const dates=Object.keys(state.sessions||{}).filter(date=>g125DateValid(date)&&(!from||date>=from)&&(!to||date<=to)).sort(),stats=g117Stats(state,dates),participations=stats.students.get(student.student_id)||{individual:0,team:0,total:0},activities=(data.activityRows||[]).filter(row=>(period==='ALL'||(row.activity.trimester||'T1')===period)&&row.activity.group_id===data.group.group_id&&(row.activity.status||'ACTIVE')==='ACTIVE').map(({activity:a,result:r},index)=>{const result=reportActivityResult(a,r);return {period:a.trimester||'T1',code:options.numbersOnly?'—':a.activity_code||'',name:options.numbersOnly?'Actividad '+(index+1):a.activity_name||'',due:g125DateValid(String(a.due_date||''))?a.due_date:'',max:10,grade:result.grade,delivery:result.status};});return {student:{full_name:student.full_name,student_number:student.student_number},group:{...data.group},school:{school_name:data.school?.school_name||''},from,to,period,numbersOnly:!!options.numbersOnly,attendance,counts,percentage:calculateAttendancePercentage(attendance.map(row=>({attendance_status:row.status}))),invalidDates:own.filter(row=>!g125DateValid(row.attendance_date)).length,participations:{individual:participations.individual,team:participations.team,total:participations.total},activities,evaluations:(data.evaluations||[]).filter(row=>period==='ALL'||row.trimester===period).map(row=>{const grade=getReportStudentEvaluation(student.student_id,data.group.group_id,row.trimester);return {trimester:row.trimester,average:grade.average,source:grade.source,closed:!!row.closure};}),annual:getReportStudentAnnualAverage(student.student_id,data.group.group_id),at:new Date().toLocaleString('es-MX'),pending:typeof g134Pending==='function'&&g134Pending()};}
 function g182Capture(){const data=g151Data();if(!data?.group)throw Error('Selecciona un alumno con grupo.');return g182Report(data,localData.attendance,g116State(data.group.group_id),{from:document.getElementById('g182-from').value,to:document.getElementById('g182-to').value,period:document.getElementById('g182-period').value,numbersOnly:document.getElementById('g182-numbers').checked});}
 function g182Value(value){return value===null||value===undefined||value===''||!Number.isFinite(Number(value))?'Sin dato':String(value);}
-function g182Body(report){const e=value=>escapeHTML(String(value??'')),table=(headers,rows)=>'<div class="g182-scroll"><table><thead><tr>'+headers.map(label=>'<th>'+e(label)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(value=>'<td>'+e(value)+'</td>').join('')+'</tr>').join('')+(rows.length?'':'<tr><td colspan="'+headers.length+'">Sin registros en este alcance.</td></tr>')+'</tbody></table></div>';return '<h2>'+e(report.student.full_name||'Alumno')+'</h2><p>N.º '+e(report.student.student_number||'Sin número')+' · '+e(report.school.school_name)+' · '+e(formatGradeDisplay(report.group.grade,report.group.group_name))+' · '+e(report.group.subject||'')+' · Ciclo '+e(getGroupSchoolYear(report.group))+'</p><p>Asistencia y participaciones: '+e(report.from||'Inicio')+' a '+e(report.to||'Última fecha guardada')+'. Actividades y promedio de trimestre: '+e(report.period==='ALL'?'Todos los trimestres':report.period)+'. Los filtros de pendientes del perfil no se aplican a este reporte.</p><h3>Asistencia guardada</h3><p>'+report.attendance.length+' registros · '+(report.percentage===null?'Sin porcentaje disponible':e(report.percentage.toFixed(1))+' % de asistencia')+'. El porcentaje usa P, R y RJ sobre los registros guardados, conforme a la regla de la aplicación. SA significa Salida anticipada. No se infieren faltas para fechas sin registro.</p>'+g141Bars('Asistencia registrada',Object.entries(report.counts).map(([key,value])=>[key,value]),'registros','g182-attendance-chart')+table(['Fecha','Estado'],report.attendance.map(row=>[row.date,g182AttendanceLabels[row.status]||'Otro estado']))+(report.invalidDates?'<p>'+report.invalidDates+' registros del alumno con fecha inválida no se incluyeron en el rango.</p>':'')+'<h3>Participaciones guardadas</h3><p>Individuales: '+report.participations.individual+' · En equipo por integrante: '+report.participations.team+' · Total: '+report.participations.total+'. Se excluyen registros anulados, selecciones pendientes y turnos pasados.</p>'+g141Bars('Participaciones registradas',[['Individuales',report.participations.individual],['En equipo',report.participations.team]],'participaciones','g182-participation-chart')+'<h3>Calificaciones del perfil</h3>'+table(['Trimestre','Calificación','Origen','Cierre'],report.evaluations.map(row=>[row.trimester,trimesterGradeDisplay(row.average,'Sin dato'),row.source,row.closed?'Cerrado':'Abierto']))+'<p>Promedio anual de las calificaciones disponibles: '+e(g182Value(report.annual))+'. Estos promedios se toman del perfil y no se recalculan por el rango de fechas.</p><h3>Actividades y entregas</h3>'+table(['Trimestre','Código','Actividad','Entrega','Nota','Escala máxima','Vencimiento'],report.activities.map(row=>[row.period,row.code,row.name,['AT','TA','SE','JU'].includes(row.delivery)?deliveryStatusLabel(row.delivery):row.delivery?'Otro estado':'Sin estado',row.grade===null?'Sin nota':row.grade,row.max,row.due||'Sin fecha válida']))+'<p>Una nota 0 es capturada; Sin nota no significa cero. Las notas mantienen su escala y precisión. La fecha de entrega no limita las actividades: se usa el trimestre elegido.</p>'+(report.pending?'<p>Hay borradores del cuaderno pendientes; este reporte solo incluye valores guardados.</p>':'')+'<p>Generado: '+e(report.at)+'. Consulta fija de datos guardados. No incluye observaciones, acuerdos, notas personales ni nombres de equipos. '+(report.numbersOnly?'Identificación: solo números; actividades con etiquetas anónimas.':'Identificación: nombre y número del alumno.')+'</p>';}
+function g182Body(report){const e=value=>escapeHTML(String(value??'')),table=(headers,rows,deliveries=[])=>'<div class="g182-scroll"><table><thead><tr>'+headers.map(label=>'<th>'+e(label)+'</th>').join('')+'</tr></thead><tbody>'+rows.map((row,index)=>'<tr'+(deliveries[index]==='SE'?' style="background-color:#fef2f2;color:#991b1b;font-weight:700"':'')+'>'+row.map(value=>'<td>'+e(value)+'</td>').join('')+'</tr>').join('')+(rows.length?'':'<tr><td colspan="'+headers.length+'">Sin registros en este alcance.</td></tr>')+'</tbody></table></div>';return '<h2>'+e(report.student.full_name||'Alumno')+'</h2><p>N.º '+e(report.student.student_number||'Sin número')+' · '+e(report.school.school_name)+' · '+e(formatGradeDisplay(report.group.grade,report.group.group_name))+' · '+e(report.group.subject||'')+' · Ciclo '+e(getGroupSchoolYear(report.group))+'</p><p>Asistencia y participaciones: '+e(report.from||'Inicio')+' a '+e(report.to||'Última fecha guardada')+'. Actividades y promedio de trimestre: '+e(report.period==='ALL'?'Todos los trimestres':report.period)+'. Los filtros de pendientes del perfil no se aplican a este reporte.</p><h3>Asistencia guardada</h3><p>'+report.attendance.length+' registros · '+(report.percentage===null?'Sin porcentaje disponible':e(report.percentage.toFixed(1))+' % de asistencia')+'. El porcentaje usa P, R y RJ sobre los registros guardados, conforme a la regla de la aplicación. SA significa Salida anticipada. No se infieren faltas para fechas sin registro.</p>'+g141Bars('Asistencia registrada',Object.entries(report.counts).map(([key,value])=>[key,value]),'registros','g182-attendance-chart')+table(['Fecha','Estado'],report.attendance.map(row=>[row.date,g182AttendanceLabels[row.status]||'Otro estado']))+(report.invalidDates?'<p>'+report.invalidDates+' registros del alumno con fecha inválida no se incluyeron en el rango.</p>':'')+'<h3>Participaciones guardadas</h3><p>Individuales: '+report.participations.individual+' · En equipo por integrante: '+report.participations.team+' · Total: '+report.participations.total+'. Se excluyen registros anulados, selecciones pendientes y turnos pasados.</p>'+g141Bars('Participaciones registradas',[['Individuales',report.participations.individual],['En equipo',report.participations.team]],'participaciones','g182-participation-chart')+'<h3>Calificaciones del perfil</h3>'+table(['Trimestre','Calificación','Origen','Cierre'],report.evaluations.map(row=>[row.trimester,trimesterGradeDisplay(row.average,'Sin dato'),row.source,row.closed?'Cerrado':'Abierto']))+'<p>Promedio anual de las calificaciones disponibles: '+e(g182Value(report.annual))+'. Estos promedios se toman del perfil y no se recalculan por el rango de fechas.</p><h3>Actividades y entregas</h3>'+table(['Trimestre','Código','Actividad','Entrega','Nota','Escala máxima','Vencimiento'],report.activities.map(row=>[row.period,row.code,row.name,['AT','TA','SE','JU'].includes(row.delivery)?deliveryStatusLabel(row.delivery):row.delivery?'Otro estado':'Sin estado',row.grade===null?'Sin nota':row.grade,row.max,row.due||'Sin fecha válida']),report.activities.map(row=>row.delivery))+'<p>Las notas se muestran sobre 10. Una actividad sin registro cuenta como 5 y Sin entregar. La fecha de entrega no limita las actividades: se usa el trimestre elegido.</p>'+(report.pending?'<p>Hay borradores del cuaderno pendientes; este reporte solo incluye valores guardados.</p>':'')+'<p>Generado: '+e(report.at)+'. Consulta fija de datos guardados. No incluye observaciones, acuerdos, notas personales ni nombres de equipos. '+(report.numbersOnly?'Identificación: solo números; actividades con etiquetas anónimas.':'Identificación: nombre y número del alumno.')+'</p>';}
 function g182Render(){const host=document.getElementById('g182-results');host.replaceChildren();try{const report=g182Capture();host.innerHTML=g182Body(report);document.getElementById('g182-status').textContent='Reporte integral actualizado para '+report.student.full_name+'.';return true;}catch(error){document.getElementById('g182-status').textContent=error.message;return false;}}
 function g182HTML(report){return '<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reporte integral del alumno G305</title><style>body{font:15px Arial,sans-serif;max-width:1100px;margin:24px auto;padding:16px;color:#172226;line-height:1.6}h1,h2,h3{color:#145b4b}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #b5c7bc;padding:8px;text-align:left;overflow-wrap:anywhere}th{background:#edf7f1}thead{display:table-header-group}tr{break-inside:avoid}.g182-scroll{overflow:auto}svg{max-width:100%;height:auto}@media print{body{margin:0;padding:0}.g182-scroll{overflow:visible}h3{break-after:avoid}}</style></head><body><h1>Reporte integral del alumno</h1>'+g182Body(report)+'</body></html>';}
 function g182Download(){try{const report=g182Capture();g121Download('reporte_integral_alumno_G305_'+getLocalDateISO()+'.html',new Blob([g182HTML(report)],{type:'text/html;charset=utf-8'}));document.getElementById('g182-status').textContent='Reporte HTML preparado. Puedes imprimirlo o guardar PDF desde el navegador.';return true;}catch(error){document.getElementById('g182-status').textContent=error.message;return false;}}
@@ -23219,7 +23235,7 @@ function g194Report(data,attendance,state,options={}){const base=g182Report(data
 function g194SelectedNotes(){return [...document.querySelectorAll('#g194-observations input:checked')].map(input=>input.value);}
 function g194PrepareNotes(){const host=document.getElementById('g194-observations'),data=g151Data();if(!data?.group){host.replaceChildren();return;}const changed=data.student.student_id!==g194LastStudent,selected=new Set(changed?[]:g194SelectedNotes());if(changed){g194LastStudent=data.student.student_id;document.getElementById('g194-message').value='';}host.replaceChildren();const notes=g194Observations(data,document.getElementById('g194-from').value,document.getElementById('g194-to').value);for(const note of notes){const label=document.createElement('label'),checkbox=document.createElement('input'),text=document.createElement('span');checkbox.type='checkbox';checkbox.value=note.id;checkbox.checked=selected.has(note.id);checkbox.onchange=()=>g194Render();text.textContent=(note.date||'Sin fecha')+' · '+note.text+(note.agreements?' · Acuerdos: '+note.agreements:'');label.append(checkbox,text);host.append(label);}if(!notes.length){const empty=document.createElement('p');empty.textContent='Sin observaciones disponibles en el grupo y rango de fechas elegidos.';host.append(empty);}}
 function g194Capture(){const data=g151Data();if(!data?.group)throw Error('Selecciona un alumno con grupo.');if(data.student.student_id!==g194LastStudent)g194PrepareNotes();return g194Report(data,localData.attendance,g116State(data.group.group_id),{from:document.getElementById('g194-from').value,to:document.getElementById('g194-to').value,period:document.getElementById('g194-period').value,attendance:document.getElementById('g194-attendance').checked,grades:document.getElementById('g194-grades').checked,activities:document.getElementById('g194-activities').checked,participation:document.getElementById('g194-participation').checked,observationIds:g194SelectedNotes(),message:document.getElementById('g194-message').value});}
-function g194Body(report){const {base:b,sections:s}=report,e=value=>escapeHTML(String(value??'')),table=(headers,rows)=>'<div class="g194-scroll"><table><thead><tr>'+headers.map(header=>'<th>'+e(header)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(value=>'<td>'+e(value)+'</td>').join('')+'</tr>').join('')+(rows.length?'':'<tr><td colspan="'+headers.length+'">Sin registros en este alcance.</td></tr>')+'</tbody></table></div>';let body='<h2>'+e(b.student.full_name||'Alumno')+'</h2><p>N.º '+e(b.student.student_number||'Sin número')+' · '+e(b.school.school_name)+' · '+e(formatGradeDisplay(b.group.grade,b.group.group_name))+' · '+e(b.group.subject||'')+' · Ciclo '+e(getGroupSchoolYear(b.group))+'</p><p>Fechas para asistencia, participaciones y observaciones: '+e(b.from||'Inicio')+' a '+e(b.to||'Última fecha guardada')+'. Trimestre de actividades y promedios: '+e(b.period==='ALL'?'Todos':b.period)+'.</p>';if(s.attendance)body+='<h3>Asistencia</h3><p>'+b.attendance.length+' registros · '+(b.percentage===null?'Sin porcentaje disponible':b.percentage.toFixed(1)+' % de asistencia')+'. No se infieren faltas para fechas sin registro. El porcentaje usa P, R y RJ sobre los registros guardados.</p>'+table(['Estado','Registros'],Object.entries(b.counts).map(([code,count])=>[g182AttendanceLabels[code],count]))+'<h3>Asistencia por fecha y módulos perdidos</h3>'+studentAttendanceHistoryHTML(studentAttendanceHistory(b.group,b.attendance));if(s.grades)body+='<h3>Calificaciones por trimestre</h3>'+table(['Trimestre','Calificación','Origen','Cierre'],b.evaluations.map(row=>[row.trimester,trimesterGradeDisplay(row.average,'Sin dato'),row.source,row.closed?'Cerrado':'Abierto']))+'<p>Promedio anual de las calificaciones disponibles: '+e(g182Value(b.annual))+'. Los promedios no se recalculan por el rango de fechas.</p>';if(s.activities)body+='<h3>Actividades y entregas</h3>'+table(s.grades?['Actividad','Entrega','Vencimiento','Nota','Escala máxima']:['Actividad','Entrega','Vencimiento'],b.activities.map(row=>{const values=[[row.code,row.name].filter(Boolean).join(' · '),['AT','TA','SE','JU'].includes(row.delivery)?deliveryStatusLabel(row.delivery):row.delivery?'Otro estado':'Sin estado',row.due||'Sin fecha válida'];return s.grades?[...values,row.grade===null?'Sin nota':row.grade,row.max]:values;}))+'<p>Una nota 0 es capturada; Sin nota no significa cero. Las actividades se limitan por trimestre, no por fecha de entrega.</p>';if(s.participation)body+='<h3>Participaciones registradas</h3>'+table(['Individuales','En equipo por integrante','Total'],[[b.participations.individual,b.participations.team,b.participations.total]])+'<p>Se cuentan participaciones vigentes guardadas. No tener registros no equivale a falta de trabajo.</p>';if(report.observations.length)body+='<h3>Observaciones seleccionadas por la docente</h3>'+report.observations.map(note=>'<article><p><strong>'+e(note.date||'Sin fecha')+'</strong></p><p class="g194-text">'+e(note.text)+'</p>'+(note.agreements?'<p class="g194-text"><strong>Acuerdos:</strong> '+e(note.agreements)+'</p>':'')+'</article>').join('');if(report.message)body+='<h3>Comentario para la familia</h3><p class="g194-text">'+e(report.message)+'</p>';return body+'<p>Generado: '+e(b.at)+'. Se incluyen registros guardados y únicamente los contenidos seleccionados para este reporte. '+(b.pending?'Hay borradores del cuaderno que no forman parte de esta consulta.':'')+'</p><div class="g194-signatures"><p>Docente: ____________________</p><p>Familiar: ____________________</p><p>Fecha de recepción: ____________________</p></div>';}
+function g194Body(report){const {base:b,sections:s}=report,e=value=>escapeHTML(String(value??'')),table=(headers,rows,deliveries=[])=>'<div class="g194-scroll"><table><thead><tr>'+headers.map(header=>'<th>'+e(header)+'</th>').join('')+'</tr></thead><tbody>'+rows.map((row,index)=>'<tr'+(deliveries[index]==='SE'?' style="background-color:#fef2f2;color:#991b1b;font-weight:700"':'')+'>'+row.map(value=>'<td>'+e(value)+'</td>').join('')+'</tr>').join('')+(rows.length?'':'<tr><td colspan="'+headers.length+'">Sin registros en este alcance.</td></tr>')+'</tbody></table></div>';let body='<h2>'+e(b.student.full_name||'Alumno')+'</h2><p>N.º '+e(b.student.student_number||'Sin número')+' · '+e(b.school.school_name)+' · '+e(formatGradeDisplay(b.group.grade,b.group.group_name))+' · '+e(b.group.subject||'')+' · Ciclo '+e(getGroupSchoolYear(b.group))+'</p><p>Fechas para asistencia, participaciones y observaciones: '+e(b.from||'Inicio')+' a '+e(b.to||'Última fecha guardada')+'. Trimestre de actividades y promedios: '+e(b.period==='ALL'?'Todos':b.period)+'.</p>';if(s.attendance)body+='<h3>Asistencia</h3><p>'+b.attendance.length+' registros · '+(b.percentage===null?'Sin porcentaje disponible':b.percentage.toFixed(1)+' % de asistencia')+'. No se infieren faltas para fechas sin registro. El porcentaje usa P, R y RJ sobre los registros guardados.</p>'+table(['Estado','Registros'],Object.entries(b.counts).map(([code,count])=>[g182AttendanceLabels[code],count]))+'<h3>Asistencia por fecha y módulos perdidos</h3>'+studentAttendanceHistoryHTML(studentAttendanceHistory(b.group,b.attendance));if(s.grades)body+='<h3>Calificaciones por trimestre</h3>'+table(['Trimestre','Calificación','Origen','Cierre'],b.evaluations.map(row=>[row.trimester,trimesterGradeDisplay(row.average,'Sin dato'),row.source,row.closed?'Cerrado':'Abierto']))+'<p>Promedio anual de las calificaciones disponibles: '+e(g182Value(b.annual))+'. Los promedios no se recalculan por el rango de fechas.</p>';if(s.activities)body+='<h3>Actividades y entregas</h3>'+table(s.grades?['Actividad','Entrega','Vencimiento','Nota','Escala máxima']:['Actividad','Entrega','Vencimiento'],b.activities.map(row=>{const values=[[row.code,row.name].filter(Boolean).join(' · '),['AT','TA','SE','JU'].includes(row.delivery)?deliveryStatusLabel(row.delivery):row.delivery?'Otro estado':'Sin estado',row.due||'Sin fecha válida'];return s.grades?[...values,row.grade===null?'Sin nota':row.grade,row.max]:values;}),b.activities.map(row=>row.delivery))+'<p>Las notas se muestran sobre 10. Una actividad sin registro cuenta como 5 y Sin entregar. Las actividades se limitan por trimestre, no por fecha de entrega.</p>';if(s.participation)body+='<h3>Participaciones registradas</h3>'+table(['Individuales','En equipo por integrante','Total'],[[b.participations.individual,b.participations.team,b.participations.total]])+'<p>Se cuentan participaciones vigentes guardadas. No tener registros no equivale a falta de trabajo.</p>';if(report.observations.length)body+='<h3>Observaciones seleccionadas por la docente</h3>'+report.observations.map(note=>'<article><p><strong>'+e(note.date||'Sin fecha')+'</strong></p><p class="g194-text">'+e(note.text)+'</p>'+(note.agreements?'<p class="g194-text"><strong>Acuerdos:</strong> '+e(note.agreements)+'</p>':'')+'</article>').join('');if(report.message)body+='<h3>Comentario para la familia</h3><p class="g194-text">'+e(report.message)+'</p>';return body+'<p>Generado: '+e(b.at)+'. Se incluyen registros guardados y únicamente los contenidos seleccionados para este reporte. '+(b.pending?'Hay borradores del cuaderno que no forman parte de esta consulta.':'')+'</p><div class="g194-signatures"><p>Docente: ____________________</p><p>Familiar: ____________________</p><p>Fecha de recepción: ____________________</p></div>';}
 function g194Render(){const host=document.getElementById('g194-results');host.replaceChildren();try{const report=g194Capture();host.innerHTML=g194Body(report);document.getElementById('g194-status').textContent='Vista previa para '+report.base.student.full_name+'. Revisa las secciones y observaciones antes de descargar.';return true;}catch(error){document.getElementById('g194-status').textContent=error.message;return false;}}
 function g194Update(){g194PrepareNotes();return g194Render();}
 function g194HTML(report){return '<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reporte para familias G305</title><style>body{font:15px Arial,sans-serif;max-width:1000px;margin:24px auto;padding:16px;color:#172226;line-height:1.6}h1,h2,h3{color:#145b4b}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px;border:1px solid #b5c7bc;text-align:left;overflow-wrap:anywhere}th{background:#edf7f1}thead{display:table-header-group}tr,article{break-inside:avoid}.g194-scroll{overflow:auto}.g194-text{white-space:pre-wrap;overflow-wrap:anywhere}.g194-signatures{margin-top:28px}@media print{body{margin:0;padding:0}.g194-scroll{overflow:visible}h3{break-after:avoid}}</style></head><body><h1>Reporte de seguimiento para la familia</h1>'+g194Body(report)+'</body></html>';}
@@ -23281,7 +23297,7 @@ g194Body=function(report){const detail=report.sections.activities?'<aside><p><st
 const g197Control=document.createElement('label');g197Control.setAttribute('for','g197-delivery-filter');g197Control.textContent='Actividades que se incluirán en el reporte ';const g197Select=document.createElement('select');g197Select.id='g197-delivery-filter';for(const [value,text] of Object.entries(g197Labels)){const option=document.createElement('option');option.value=value;option.textContent=text;g197Select.append(option);}g197Select.value='ALL';g197Select.onchange=()=>g194Render();g197Control.append(g197Select);document.getElementById('g194-results').before(g197Control);
 g131Topics.push({id:'family-activity-filter',title:'Preparar un reporte de actividades pendientes',intro:'En Reporte para familias puedes filtrar las actividades por su estado de entrega guardado.',steps:['Selecciona alumno y trimestre, y activa la sección Actividades.','Elige Todas, Sin entregar, Tarde o Sin estado de entrega.','Revisa la vista previa y descarga el reporte. El archivo indica el filtro utilizado.'],note:'Sin estado no significa Sin entregar. El filtro no modifica actividades, calificaciones ni promedios.',tags:'familia pendientes tarde sin entregar actividades filtro',related:['family-selected-report','family-report-contents']});
 </script><script id="g198-family-csv-module">/* Export only the selected family activity table, with its scope. */
-function g198Rows(report){if(!report.sections.activities)throw Error('Activa Actividades para descargar esta tabla.');const b=report.base,grades=report.sections.grades;const rows=[['Reporte','Actividades para la familia'],['Alumno',b.student.full_name],['Número',b.student.student_number??''],['Escuela',b.school.school_name],['Grupo',formatGradeDisplay(b.group.grade,b.group.group_name)],['Asignatura',b.group.subject||''],['Ciclo',getGroupSchoolYear(b.group)],['Trimestre',b.period==='ALL'?'Todos':b.period],['Filtro',g197Labels[report.activityFilter||'ALL']],['Orden de actividades',g199Orders[report.activityOrder||'ORIGINAL']],['Actividades incluidas',b.activities.length],['Notas',grades?'Incluidas con su escala original':'No incluidas'],['Alcance','Las actividades se filtran por trimestre y estado; el rango de fechas no limita esta tabla.'],['Criterio','Sin estado no equivale a Sin entregar. Sin nota no equivale a cero.'],['Borradores',b.pending?'Hay borradores pendientes; solo se exportan datos guardados':'Solo datos guardados'],['Generado',b.at],[],grades?['Trimestre','Código','Actividad','Entrega','Vencimiento','Nota','Escala máxima']:['Trimestre','Código','Actividad','Entrega','Vencimiento']];for(const row of b.activities){const values=[row.period,row.code,row.name,['AT','TA','SE','JU'].includes(row.delivery)?deliveryStatusLabel(row.delivery):row.delivery?'Otro estado':'Sin estado',row.due||'Sin fecha válida'];if(grades)values.push(row.grade===null?'Sin nota':row.grade,row.max);rows.push(values);}return rows.map(row=>row.map(g140CsvCell));}
+function g198Rows(report){if(!report.sections.activities)throw Error('Activa Actividades para descargar esta tabla.');const b=report.base,grades=report.sections.grades;const rows=[['Reporte','Actividades para la familia'],['Alumno',b.student.full_name],['Número',b.student.student_number??''],['Escuela',b.school.school_name],['Grupo',formatGradeDisplay(b.group.grade,b.group.group_name)],['Asignatura',b.group.subject||''],['Ciclo',getGroupSchoolYear(b.group)],['Trimestre',b.period==='ALL'?'Todos':b.period],['Filtro',g197Labels[report.activityFilter||'ALL']],['Orden de actividades',g199Orders[report.activityOrder||'ORIGINAL']],['Actividades incluidas',b.activities.length],['Notas',grades?'Incluidas sobre 10':'No incluidas'],['Alcance','Las actividades se filtran por trimestre y estado; el rango de fechas no limita esta tabla.'],['Criterio','Cada actividad sin registro cuenta como 5 y Sin entregar. Una entrega sin nota queda pendiente de calificar.'],['Borradores',b.pending?'Hay borradores pendientes; solo se exportan datos guardados':'Solo datos guardados'],['Generado',b.at],[],grades?['Trimestre','Código','Actividad','Entrega','Vencimiento','Nota','Escala máxima']:['Trimestre','Código','Actividad','Entrega','Vencimiento']];for(const row of b.activities){const values=[row.period,row.code,row.name,['AT','TA','SE','JU'].includes(row.delivery)?deliveryStatusLabel(row.delivery):row.delivery?'Otro estado':'Sin estado',row.due||'Sin fecha válida'];if(grades)values.push(row.grade===null?'Sin nota':row.grade,row.max);rows.push(values);}return rows.map(row=>row.map(g140CsvCell));}
 function g198Download(){try{const report=g194Capture(),rows=g198Rows(report),filename=g195Filename(report).replace(/^reporte_familia_/,'actividades_familia_').replace(/\.html$/,'.csv');downloadCSV(filename,rows);document.getElementById('g194-status').textContent='CSV de '+report.base.activities.length+' actividades preparado. Incluye el filtro y trimestre elegidos.';return true;}catch(error){document.getElementById('g194-status').textContent=error.message;return false;}}
 const g198Button=document.createElement('button');g198Button.id='g198-download-activities';g198Button.type='button';g198Button.textContent='Descargar actividades CSV';g198Button.onclick=g198Download;document.getElementById('g194-results').before(g198Button);
 g131Topics.push({id:'family-activities-csv',title:'Descargar actividades para Excel',intro:'El reporte para familias permite descargar únicamente la tabla de actividades en CSV.',steps:['Activa Actividades y elige trimestre y filtro de entrega.','Desmarca Calificaciones si no quieres incluir notas ni escalas.','Pulsa Descargar actividades CSV y abre el archivo en Excel o una hoja de cálculo.'],note:'El CSV incluye el alumno y el alcance elegido. No contiene observaciones ni comentarios familiares; no sustituye un respaldo JSON.',tags:'familia actividades csv excel pendientes filtro',related:['family-activity-filter','family-selected-report']});
@@ -25881,7 +25897,7 @@ function prefectureAttendance(group, start, end, term) {
     finishStreak();
     if (!streaks.length) continue;
     const {average,status,source} = getReportStudentEvaluation(student.student_id,group.group_id,term);
-    const missing = getStudentPeriodMissingCount(student.student_id,group.group_id,term);
+    const missing = getReportActivityRows(student.student_id,group.group_id,term).filter(row=>row.status==='SE').length;
     const grade = trimesterGradeDisplay(average,'');
     const performance = grade === '' ? 'Sin calificación' : status==='PASS' ? 'Alcanza el criterio' : 'Requiere seguimiento';
     rows.push({student,streaks,grade,performance,missing,source});
