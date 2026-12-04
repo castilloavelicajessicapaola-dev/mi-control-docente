@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G480 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G481 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -1844,11 +1844,11 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <div>
                   <label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Grupo</label>
-                  <select id="advanced-eval-group" class="w-full rounded-xl border border-[#c7d3c8] p-2.5 text-sm" onchange="syncAdvancedEvaluationContext('group'); renderAdvancedEvaluation()"></select>
+                  <select id="advanced-eval-group" class="w-full rounded-xl border border-[#c7d3c8] p-2.5 text-sm" onchange="renderAdvancedEvaluation()"></select>
                 </div>
                 <div>
                   <label class="block text-xs font-bold uppercase text-[#66767a] mb-1">Periodo</label>
-                  <select id="advanced-eval-period" class="w-full rounded-xl border border-[#c7d3c8] p-2.5 text-sm" onchange="syncAdvancedEvaluationContext('period'); renderAdvancedEvaluation()">
+                  <select id="advanced-eval-period" class="w-full rounded-xl border border-[#c7d3c8] p-2.5 text-sm" onchange="renderAdvancedEvaluation()">
                     <option value="T1">Trimestre 1</option><option value="T2">Trimestre 2</option><option value="T3">Trimestre 3</option><option value="ANNUAL">Anual</option>
                   </select>
                 </div>
@@ -7231,7 +7231,7 @@ function g65RenderWork(){
             </div>
             <div class="flex flex-wrap gap-2 mt-4 no-print">
               <div class="w-full" data-order-item="${escapeHTML(a.activity_id)}"></div>
-              <button class="rounded-lg bg-[#145b4b] text-white px-3 py-2 text-xs font-bold" onclick="switchAndSelectGradebook('${groupId}');setTimeout(()=>focusActivityCapture('${a.activity_id}'),80)">Capturar</button>
+              <button class="rounded-lg bg-[#145b4b] text-white px-3 py-2 text-xs font-bold" onclick="focusActivityCapture('${a.activity_id}')">Capturar</button>
               <button class="rounded-lg border border-[#c7d3c8] px-3 py-2 text-xs font-bold" onclick="openActivityModal('${a.activity_id}')">Editar</button>
             </div>
           </article>`;
@@ -8432,6 +8432,7 @@ function renderStudentManageList() {
         activeGroupId=targetGroupId;
         const gsel=document.getElementById('gradebook-group-select'); if(gsel) gsel.value=targetGroupId;
         const tsel=document.getElementById('gradebook-trimester-select'); if(tsel) tsel.value=trimester;
+        populateAdvancedEvaluationControls(targetGroupId,trimester);
         renderGradebook();
         closeModal('modal-add-activity');
         showToast(existing?'Actividad actualizada':'Actividad creada con éxito');
@@ -9671,32 +9672,23 @@ function renderStudentManageList() {
       w.document.close(); setTimeout(()=>w.print(),250);
     }
 
-    function populateAdvancedEvaluationControls() {
+    function populateAdvancedEvaluationControls(groupId, period) {
       const groupSel=document.getElementById('advanced-eval-group');
       const periodSel=document.getElementById('advanced-eval-period');
       if(!groupSel||!periodSel) return;
 
       const groups=getActiveCycleGroups();
-      const current=groupSel.value||activeGroupId||'';
+      const current=groupId||groupSel.value||activeGroupId||'';
       groupSel.innerHTML=groups.map(g=>`<option value="${escapeHTML(g.group_id)}">${escapeHTML(formatGradeDisplay(g.grade,g.group_name)+' · '+(g.subject||''))}</option>`).join('')||'<option value="">Sin grupos activos</option>';
       if(groups.some(g=>g.group_id===current)) groupSel.value=current;
       else if(groups.length) groupSel.value=groups[0].group_id;
 
       const mainTri=document.getElementById('gradebook-trimester-select')?.value;
-      if(!periodSel.dataset.initialized&&mainTri){
-        periodSel.value=mainTri;
+      const desiredPeriod=period||(!periodSel.dataset.initialized?mainTri:'');
+      if (desiredPeriod && Array.from(periodSel.options).some(option=>option.value===desiredPeriod)) {
+        periodSel.value=desiredPeriod;
         periodSel.dataset.initialized='1';
       }
-    }
-
-    function syncAdvancedEvaluationContext(kind) {
-      const gid=document.getElementById('advanced-eval-group')?.value||'';
-      const period=document.getElementById('advanced-eval-period')?.value||'T1';
-      if(gid) activeGroupId=gid;
-      const mainG=document.getElementById('gradebook-group-select');
-      const mainT=document.getElementById('gradebook-trimester-select');
-      if(mainG&&gid&&[...mainG.options].some(o=>o.value===gid)) mainG.value=gid;
-      if(mainT&&period!=='ANNUAL') mainT.value=period;
     }
 
     function getStudentAdvancedEvalRow(student,groupId,period,declineThreshold,forReport=false) {
@@ -9844,9 +9836,7 @@ function renderStudentManageList() {
         const g=document.getElementById('gradebook-group-select'); if(g&&[...g.options].some(o=>o.value===groupId)) g.value=groupId;
         const t=document.getElementById('gradebook-trimester-select'); if(t&&period!=='ANNUAL') t.value=period;
         renderGradebook();
-        populateAdvancedEvaluationControls();
-        const ag=document.getElementById('advanced-eval-group'); if(ag) ag.value=groupId;
-        const ap=document.getElementById('advanced-eval-period'); if(ap) ap.value=period;
+        populateAdvancedEvaluationControls(groupId,period);
         renderAdvancedEvaluation();
         document.getElementById('advanced-evaluation-panel')?.scrollIntoView({behavior:'smooth',block:'start'});
       },0);
@@ -10635,11 +10625,12 @@ function renderGradebook(preserveDraft = false) {
 
       const trimester = document.getElementById('gradebook-trimester-select')?.value || 'T1';
       setTimeout(renderG53ActivityManager,0);
+      const contextChanged = gradebookRenderContext.groupId !== activeGroupId || gradebookRenderContext.trimester !== trimester;
       gradebookRenderContext = { groupId: activeGroupId, trimester };
       loadEvaluationConfigUI(activeGroupId);
       renderTrimesterClosureState();
       renderAssessmentInstruments(activeGroupId, trimester);
-      populateAdvancedEvaluationControls();
+      if (contextChanged) populateAdvancedEvaluationControls(activeGroupId,trimester);
       renderAdvancedEvaluation();
       populateAdvancedDeliveryControls();
       renderAdvancedDeliveries();
@@ -10760,15 +10751,24 @@ function renderGradebook(preserveDraft = false) {
 
     function focusActivityCapture(activityId){
       const activity=localData.activities.find(a=>a.activity_id===activityId);
-      if(!activity) return showToast('Actividad no disponible');
-      const quick=document.getElementById('quick-activity-select');
-      if(quick&&[...quick.options].some(o=>o.value===activityId)) quick.value=activityId;
-      if(typeof g56SelectActivityForCapture==='function') g56SelectActivityForCapture(activityId);
-      const label=document.getElementById('gradebook-focus-activity');
-      if(label) label.textContent=`Captura: ${activity.activity_code||''} · ${activity.activity_name||'Actividad'}`;
+      if (!activity || !getActiveCycleGroups().some(group=>group.group_id===activity.group_id)) return showToast('Actividad no disponible');
+      const period=/^T[123]$/.test(activity.trimester) ? activity.trimester : 'T1';
+      const isActivityView=document.getElementById('activities-view').classList.contains('is-active');
+      const contextChanged=gradebookRenderContext.groupId!==activity.group_id || gradebookRenderContext.trimester!==period;
+      if ((!isActivityView || contextChanged) && (g134Saving || g134Pending())) {
+        return showToast('Guarda o descarta las calificaciones pendientes antes de abrir la actividad.');
+      }
+
+      activeGroupId=activity.group_id;
+      document.getElementById('gradebook-group-select').value=activity.group_id;
+      document.getElementById('gradebook-trimester-select').value=period;
+      populateAdvancedEvaluationControls(activity.group_id,period);
+      if (!isActivityView) showView('activities');
+      else if (contextChanged) renderGradebook();
+      else renderAdvancedEvaluation();
+
+      g56SelectActivityForCapture(activityId);
       const card=document.getElementById('gradebook-matrix-card');
-      const trimester=document.getElementById('gradebook-trimester-select')?.value || 'T1';
-      try{ renderGradebookMatrixG55(activeGroupId, trimester); }catch(e){ console.error('G55 matrix render',e); }
       if(card){
         card.scrollIntoView({behavior:'smooth',block:'start'});
         card.classList.add('ring-2','ring-emerald-400');
