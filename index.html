@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G481 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G482 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -20235,7 +20235,11 @@ function g118Panel(hostId,groupId,studentId=''){
    const quickDates=hostId==='g118-academic-report'
      ? '<div class="flex flex-wrap gap-2" role="group" aria-label="Rangos rápidos de participaciones"><button type="button" data-participation-days="7">Últimos 7 días</button><button type="button" data-participation-days="30">Últimos 30 días</button><button type="button" data-participation-days="0">Todas las fechas</button></div>'
      : '';
-   host.innerHTML='<div class="g118-toolbar no-print"><label>Desde <input type="date" data-from></label><label>Hasta <input type="date" data-to></label>'+quickDates+'<button type="button" data-export>Descargar participaciones CSV</button></div><p data-caption></p><div class="g118-scroll"><table><thead><tr><th>Alumno</th><th>Individuales</th><th>En equipo</th><th>Total</th></tr></thead><tbody></tbody></table></div>';
+   const table='<div class="g118-scroll"><table><thead><tr><th>Alumno</th><th>Individuales</th><th>En equipo</th><th>Total</th></tr></thead><tbody></tbody></table></div>';
+   const studentList=hostId==='g118-academic-report'
+     ? '<details data-participation-student-list class="rounded-xl border border-[#d9e1da] p-3"><summary class="cursor-pointer py-1 text-sm font-semibold">Listado de alumnos</summary>'+table+'</details>'
+     : table;
+   host.innerHTML='<div class="g118-toolbar no-print"><label>Desde <input type="date" data-from></label><label>Hasta <input type="date" data-to></label>'+quickDates+'<button type="button" data-export>Descargar participaciones CSV</button></div><p data-caption></p>'+studentList;
    host.querySelectorAll('input').forEach(e=>e.onchange=()=>g118Panel(hostId,groupId,studentId));
    host.querySelectorAll('[data-participation-days]').forEach(button=>{
      button.onclick=()=>g380SetParticipationRange(hostId,Number(button.dataset.participationDays));
@@ -20489,7 +20493,19 @@ function g120ParticipationCharts(hostId) {
     +'<details><summary>Comparar participaciones por alumno</summary>'+byStudent+'</details>';
 }
 const g120OriginalRenderRows=g119RenderRows;
-g119RenderRows=function(hostId){g120OriginalRenderRows(hostId);const host=document.getElementById(hostId);let charts=host.querySelector('[data-g120-charts]');if(!charts){charts=document.createElement('section');charts.dataset.g120Charts='';charts.className='g120-charts';host.querySelector('.g118-scroll').before(charts);}charts.innerHTML=g120ParticipationCharts(hostId);};
+g119RenderRows=function(hostId){
+  g120OriginalRenderRows(hostId);
+  const host=document.getElementById(hostId);
+  let charts=host.querySelector('[data-g120-charts]');
+  if (!charts) {
+    charts=document.createElement('section');
+    charts.dataset.g120Charts='';
+    charts.className='g120-charts';
+    const tableSection=host.querySelector('[data-participation-student-list]')||host.querySelector('.g118-scroll');
+    tableSection.before(charts);
+  }
+  charts.innerHTML=g120ParticipationCharts(hostId);
+};
 const g120OriginalPrintHTML=g119PrintHTML;
 g119PrintHTML=function(hostId){const doc=new DOMParser().parseFromString(g120OriginalPrintHTML(hostId),'text/html'),style=doc.createElement('style');style.textContent=g120ChartCSS;doc.head.appendChild(style);const charts=doc.createElement('section');charts.className='g120-charts';charts.innerHTML=g120ParticipationCharts(hostId);charts.querySelectorAll('details').forEach(e=>e.open=true);doc.querySelector('table').before(charts);return '<!doctype html>'+doc.documentElement.outerHTML;};
 const g120ChartCSS='.g120-charts{margin:18px 0}.g120-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.g120-chart{background:#fff;border:1px solid #d9e1da;border-radius:14px;padding:14px;margin:10px 0;min-width:0;break-inside:avoid}.g120-chart h4{font-size:14px;font-weight:700;margin:0 0 8px}.g120-chart svg{display:block;width:100%;height:auto;min-width:420px}.g120-chart.g120-pie svg{min-width:0;max-width:410px;margin-inline:auto}.g120-pie button[data-delivery-status][aria-pressed=true]{background:#e3f0e6;border-color:#145b4b}@media screen and (min-width:1280px){.g120-academic-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}.g120-chart{overflow-x:auto}.g120-charts h3{font-size:20px;font-weight:700}.g120-charts p{font-size:12px;color:#58696e;margin:8px 0}.g120-charts summary{cursor:pointer;color:#145b4b;font-size:13px}@media(max-width:760px){.g120-grid{grid-template-columns:1fr}}@media print{.g120-grid{display:block}.g120-chart{overflow:visible}.g120-chart svg{min-width:0;width:100%}}';
