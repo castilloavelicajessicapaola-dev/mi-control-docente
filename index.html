@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G490 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G492 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -62,6 +62,12 @@
       flex-shrink: 0;
     }
     .mobile-bottom { display: none; }
+    .mobile-bottom > button { flex: 1 1 0; min-width: 0; min-height: 44px; padding-inline: .125rem; }
+    .mobile-bottom .bottom-settings-short { display: none; }
+    @media (max-width: 479px) {
+      .mobile-bottom .bottom-settings-full { display: none; }
+      .mobile-bottom .bottom-settings-short { display: inline; }
+    }
     .nav-item { transition: all .18s ease; }
     .nav-item:hover, .nav-item.is-active { background: #e4f0e5; color: var(--pine-dark); }
     
@@ -3091,9 +3097,14 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               <h2 class="serif text-3xl font-semibold">Horario Semanal</h2>
               <p class="text-sm text-[#66767a]">Configura tus clases para que la vista Hoy detecte el grupo actual y el siguiente.</p>
             </div>
-            <button type="button" class="rounded-xl px-4 py-2.5 font-bold text-sm bg-[#145b4b] text-white" onclick="openScheduleModal()">
-              + Agregar clase
-            </button>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" class="rounded-xl px-4 py-2.5 font-bold text-sm border border-[#145b4b] text-[#145b4b]" onclick="openSchoolColorEditor()">
+                Colores de escuelas
+              </button>
+              <button type="button" class="rounded-xl px-4 py-2.5 font-bold text-sm bg-[#145b4b] text-white" onclick="openScheduleModal()">
+                + Agregar clase
+              </button>
+            </div>
           </div>
           <div class="bg-white rounded-3xl border border-[#d9e1da] p-5 overflow-x-auto">
             <div id="schedule-week-grid" class="min-w-[760px]"></div>
@@ -3473,12 +3484,44 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
           <i data-lucide="clipboard-check" class="w-5 h-5"></i><span>Lista</span>
         </button>
       <button type="button" class="nav-item flex flex-col items-center gap-1 px-2 py-1 text-[10px] font-bold" data-view-target="interactive-classroom"><i data-lucide="sparkles" class="w-5 h-5"></i><span>Aula</span></button>
-</nav>
+        <button type="button" class="nav-item flex flex-col items-center gap-1 rounded-lg p-2 text-xs font-bold" data-view-target="settings" aria-label="Configuración">
+          <i data-lucide="settings-2" class="w-5 h-5" aria-hidden="true"></i>
+          <span class="bottom-settings-full">Configuración</span>
+          <span class="bottom-settings-short" aria-hidden="true">Config.</span>
+        </button>
+      </nav>
 
     </div>
   </div>
 
   <!-- MODAL: AGREGAR ESCUELA -->
+  <div id="modal-school-color" class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="school-color-title">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl">
+      <h3 id="school-color-title" class="serif text-2xl font-bold mb-4">Color de la escuela</h3>
+      <form onsubmit="saveSchoolColor(event)">
+        <fieldset id="school-color-fields" class="space-y-4">
+          <label class="block text-sm font-semibold" for="school-color-school">Escuela</label>
+          <select id="school-color-school" required class="w-full rounded-xl border border-[#c7d3c8] p-2.5 text-sm" onchange="loadSchoolColorChoice()"></select>
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="text-sm font-semibold" for="school-color-picker">Color</label>
+            <input type="color" id="school-color-picker" class="h-10 w-16 cursor-pointer rounded-lg border border-[#c7d3c8] bg-white p-1" oninput="previewSchoolColor(true)">
+            <label class="inline-flex items-center gap-2 text-sm">
+              <input type="checkbox" id="school-color-auto" onchange="previewSchoolColor()"> Usar color automático
+            </label>
+          </div>
+          <div id="school-color-preview" class="schedule-school-card rounded-xl border p-3">
+            <p class="text-xs font-semibold">Vista previa del horario</p>
+            <p id="school-color-preview-name" class="schedule-school-name text-sm font-bold"></p>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" class="px-4 py-2 rounded-xl border border-gray-300 text-sm font-bold" onclick="closeModal('modal-school-color')">Cancelar</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-[#145b4b] text-white text-sm font-bold">Guardar color</button>
+          </div>
+        </fieldset>
+      </form>
+    </div>
+  </div>
+
   <div id="modal-add-school" class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl">
       <h3 class="serif text-2xl font-bold text-[#172226] mb-4">Registrar Escuela</h3>
@@ -12456,6 +12499,80 @@ function renderGradebook(preserveDraft = false) {
     }
     async function g64DeleteClass(scheduleId){
       return changeScheduleArchive(scheduleId);
+    }
+
+    function isSchoolColor(color) {
+      return typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
+    }
+
+    function openSchoolColorEditor() {
+      if (!localData.schools.length) return showToast('Registra una escuela para asignarle un color');
+      const select = document.getElementById('school-color-school');
+      const schools = [...localData.schools].sort((a, b) => a.school_name.localeCompare(b.school_name, 'es-MX'));
+      renderSelectOptions(select, schools.map(school => [school.school_id, school.school_name]));
+      loadSchoolColorChoice();
+      openModal('modal-school-color');
+      select.focus();
+    }
+
+    function loadSchoolColorChoice() {
+      const schoolId = document.getElementById('school-color-school').value;
+      const school = localData.schools.find(item => item.school_id === schoolId);
+      const custom = isSchoolColor(school?.display_color);
+      document.getElementById('school-color-auto').checked = !custom;
+      document.getElementById('school-color-picker').value = custom ? school.display_color : '#2563eb';
+      document.getElementById('school-color-preview-name').textContent = school?.school_name || '';
+      previewSchoolColor();
+    }
+
+    function previewSchoolColor(usePicker = false) {
+      const schoolId = document.getElementById('school-color-school').value;
+      const picker = document.getElementById('school-color-picker');
+      const automatic = document.getElementById('school-color-auto');
+      if (usePicker) automatic.checked = false;
+      const colors = schoolCardColors(schoolId, automatic.checked ? '' : picker.value);
+      const style = document.getElementById('school-color-preview').style;
+      for (const [key, value] of Object.entries(colors)) style.setProperty(`--school-${key}`, value);
+    }
+
+    async function saveSchoolColor(event) {
+      event.preventDefault();
+      const fields = document.getElementById('school-color-fields');
+      if (fields.disabled) return;
+      const schoolId = document.getElementById('school-color-school').value;
+      const automatic = document.getElementById('school-color-auto').checked;
+      const color = document.getElementById('school-color-picker').value;
+      if (!schoolId || (!automatic && !isSchoolColor(color))) return showToast('Selecciona una escuela y un color válido');
+    
+      fields.disabled = true;
+      try {
+        const db = await openDatabase();
+        const school = await new Promise((resolve, reject) => {
+          const tx = db.transaction('schools', 'readwrite');
+          const store = tx.objectStore('schools');
+          const request = store.get(schoolId);
+          let updated;
+          request.onsuccess = () => {
+            if (!request.result) return;
+            updated = {...request.result, updated_at: new Date().toISOString()};
+            if (automatic) delete updated.display_color;
+            else updated.display_color = color.toLowerCase();
+            store.put(updated);
+          };
+          tx.oncomplete = () => resolve(updated);
+          tx.onabort = () => reject(tx.error);
+        });
+        if (!school) return showToast('La escuela ya no está disponible');
+        localData.schools = localData.schools.map(item => item.school_id === schoolId ? school : item);
+        closeModal('modal-school-color');
+        renderSchedule();
+        showToast('Color de la escuela guardado');
+      } catch (error) {
+        console.error(error);
+        showToast('No se pudo actualizar el color de la escuela');
+      } finally {
+        fields.disabled = false;
+      }
     }
 
     function renderSchedule() {
@@ -21544,7 +21661,7 @@ function g333Plan(snapshot, rows, now) {
     const issue=g337SchoolIssue(row.incoming,g334DeletionDate(settings.get(g334DeletionKey('schools',row.id))));
     if (issue) throw Error(issue);
     schools.add(row.id);
-    writes.schools.push({school_id:row.id,school_name:row.incoming.school_name.trim(),created_at:now,updated_at:now});
+    writes.schools.push({school_id:row.id,school_name:row.incoming.school_name.trim(),created_at:now,updated_at:now,...(isSchoolColor(row.incoming.display_color)?{display_color:row.incoming.display_color}:{})});
   }
   const studentIds=new Set(snapshot.students.map(row=>row.student_id));
   for (const row of rows.filter(item=>item.store==='groups'&&!item.original)) {
@@ -24260,7 +24377,14 @@ g131Topics.push({id:'sharing-own-account',title:'Compartir con otros docentes',i
 <script id="g258-safe-group-cards">/* Group cards use text nodes and event listeners; IDs never become JavaScript source. */
 function g258Element(tag,className,text){const element=document.createElement(tag);element.className=className||'';if(text!==undefined)element.textContent=String(text??'');return element;}
 
-function schoolCardColors(schoolId) {
+function schoolCardColors(schoolId, color = localData.schools.find(school => school.school_id === schoolId)?.display_color) {
+  if (isSchoolColor(color)) {
+    return {
+      accent: color,
+      ink: g74Mix(color, '#000000', 0.62),
+      tint: g74Mix(color, '#ffffff', 0.84)
+    };
+  }
   const schoolIds = localData.schools.slice().sort((a,b)=>
     String(a.created_at||'').localeCompare(String(b.created_at||'')) ||
     String(a.school_id).localeCompare(String(b.school_id))).map(school=>school.school_id);
