@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G493 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G494 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -62,13 +62,6 @@
       flex-shrink: 0;
     }
     .mobile-bottom { display: none; }
-    .mobile-bottom > button { flex: 1 1 0; min-width: 0; min-height: 44px; padding-inline: .125rem; }
-    .mobile-bottom .bottom-settings-short { display: none; }
-    @media (max-width: 479px) {
-      .mobile-bottom > button { font-size: .625rem; }
-      .mobile-bottom .bottom-settings-full { display: none; }
-      .mobile-bottom .bottom-settings-short { display: inline; }
-    }
     .nav-item { transition: all .18s ease; }
     .nav-item:hover, .nav-item.is-active { background: #e4f0e5; color: var(--pine-dark); }
     
@@ -1234,7 +1227,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               <button type="button" id="monthly-eval-print" class="rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50" onclick="exportMonthlyEvaluation(true)" disabled>Imprimir / Guardar PDF</button>
               <p id="monthly-eval-status" role="status" class="text-sm text-[#526267]"></p>
             </div>
-            <p class="text-sm text-[#526267]">Cada actividad seleccionada pesa lo mismo. Sin entregar cuenta como 5 si no hay una nota capturada. Las entregas pendientes de calificar dejan el promedio pendiente.</p>
+            <p class="text-sm text-[#526267]">Cada actividad seleccionada pesa lo mismo. Sin entregar cuenta como 5 si no hay una nota capturada. Cuando hay entregas por calificar, el promedio es provisional y se calcula con las actividades que ya tienen un valor.</p>
             <div class="overflow-x-auto rounded-xl border border-[#d9e1da]">
               <table class="w-full min-w-[34rem] text-sm">
                 <thead class="bg-slate-50"><tr><th scope="col" class="p-2 text-left">N.º</th><th scope="col" class="p-2 text-left">Alumno</th><th scope="col" class="p-2">Sin entregar</th><th scope="col" class="p-2">Por calificar</th><th scope="col" class="p-2">Promedio mensual</th></tr></thead>
@@ -3098,14 +3091,9 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
               <h2 class="serif text-3xl font-semibold">Horario Semanal</h2>
               <p class="text-sm text-[#66767a]">Configura tus clases para que la vista Hoy detecte el grupo actual y el siguiente.</p>
             </div>
-            <div class="flex flex-wrap gap-2">
-              <button type="button" class="rounded-xl px-4 py-2.5 font-bold text-sm border border-[#145b4b] text-[#145b4b]" onclick="openSchoolColorEditor()">
-                Colores de escuelas
-              </button>
-              <button type="button" class="rounded-xl px-4 py-2.5 font-bold text-sm bg-[#145b4b] text-white" onclick="openScheduleModal()">
-                + Agregar clase
-              </button>
-            </div>
+            <button type="button" class="rounded-xl px-4 py-2.5 font-bold text-sm bg-[#145b4b] text-white" onclick="openScheduleModal()">
+              + Agregar clase
+            </button>
           </div>
           <div class="bg-white rounded-3xl border border-[#d9e1da] p-5 overflow-x-auto">
             <div id="schedule-week-grid" class="min-w-[760px]"></div>
@@ -3485,47 +3473,12 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
           <i data-lucide="clipboard-check" class="w-5 h-5"></i><span>Lista</span>
         </button>
       <button type="button" class="nav-item flex flex-col items-center gap-1 px-2 py-1 text-[10px] font-bold" data-view-target="interactive-classroom"><i data-lucide="sparkles" class="w-5 h-5"></i><span>Aula</span></button>
-        <button type="button" class="nav-item flex flex-col items-center gap-1 rounded-lg p-2 text-xs font-bold" data-view-target="journal">
-          <i data-lucide="notebook-pen" class="w-5 h-5" aria-hidden="true"></i><span>Bitácora</span>
-        </button>
-        <button type="button" class="nav-item flex flex-col items-center gap-1 rounded-lg p-2 text-xs font-bold" data-view-target="settings" aria-label="Configuración">
-          <i data-lucide="settings-2" class="w-5 h-5" aria-hidden="true"></i>
-          <span class="bottom-settings-full">Configuración</span>
-          <span class="bottom-settings-short" aria-hidden="true">Config.</span>
-        </button>
-      </nav>
+</nav>
 
     </div>
   </div>
 
   <!-- MODAL: AGREGAR ESCUELA -->
-  <div id="modal-school-color" class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="school-color-title">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl">
-      <h3 id="school-color-title" class="serif text-2xl font-bold mb-4">Color de la escuela</h3>
-      <form onsubmit="saveSchoolColor(event)">
-        <fieldset id="school-color-fields" class="space-y-4">
-          <label class="block text-sm font-semibold" for="school-color-school">Escuela</label>
-          <select id="school-color-school" required class="w-full rounded-xl border border-[#c7d3c8] p-2.5 text-sm" onchange="loadSchoolColorChoice()"></select>
-          <div class="flex flex-wrap items-center gap-3">
-            <label class="text-sm font-semibold" for="school-color-picker">Color</label>
-            <input type="color" id="school-color-picker" class="h-10 w-16 cursor-pointer rounded-lg border border-[#c7d3c8] bg-white p-1" oninput="previewSchoolColor(true)">
-            <label class="inline-flex items-center gap-2 text-sm">
-              <input type="checkbox" id="school-color-auto" onchange="previewSchoolColor()"> Usar color automático
-            </label>
-          </div>
-          <div id="school-color-preview" class="schedule-school-card rounded-xl border p-3">
-            <p class="text-xs font-semibold">Vista previa del horario</p>
-            <p id="school-color-preview-name" class="schedule-school-name text-sm font-bold"></p>
-          </div>
-          <div class="flex justify-end gap-2">
-            <button type="button" class="px-4 py-2 rounded-xl border border-gray-300 text-sm font-bold" onclick="closeModal('modal-school-color')">Cancelar</button>
-            <button type="submit" class="px-4 py-2 rounded-xl bg-[#145b4b] text-white text-sm font-bold">Guardar color</button>
-          </div>
-        </fieldset>
-      </form>
-    </div>
-  </div>
-
   <div id="modal-add-school" class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl">
       <h3 class="serif text-2xl font-bold text-[#172226] mb-4">Registrar Escuela</h3>
@@ -12505,115 +12458,12 @@ function renderGradebook(preserveDraft = false) {
       return changeScheduleArchive(scheduleId);
     }
 
-    function isSchoolColor(color) {
-      return typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
-    }
-
-    function openSchoolColorEditor() {
-      if (!localData.schools.length) return showToast('Registra una escuela para asignarle un color');
-      const select = document.getElementById('school-color-school');
-      const schools = [...localData.schools].sort((a, b) => a.school_name.localeCompare(b.school_name, 'es-MX'));
-      renderSelectOptions(select, schools.map(school => [school.school_id, school.school_name]));
-      loadSchoolColorChoice();
-      openModal('modal-school-color');
-      select.focus();
-    }
-
-    function loadSchoolColorChoice() {
-      const schoolId = document.getElementById('school-color-school').value;
-      const school = localData.schools.find(item => item.school_id === schoolId);
-      const custom = isSchoolColor(school?.display_color);
-      document.getElementById('school-color-auto').checked = !custom;
-      document.getElementById('school-color-picker').value = custom ? school.display_color : '#2563eb';
-      document.getElementById('school-color-preview-name').textContent = school?.school_name || '';
-      previewSchoolColor();
-    }
-
-    function previewSchoolColor(usePicker = false) {
-      const schoolId = document.getElementById('school-color-school').value;
-      const picker = document.getElementById('school-color-picker');
-      const automatic = document.getElementById('school-color-auto');
-      if (usePicker) automatic.checked = false;
-      const colors = schoolCardColors(schoolId, automatic.checked ? '' : picker.value);
-      const style = document.getElementById('school-color-preview').style;
-      for (const [key, value] of Object.entries(colors)) style.setProperty(`--school-${key}`, value);
-    }
-
-    async function saveSchoolColor(event) {
-      event.preventDefault();
-      const fields = document.getElementById('school-color-fields');
-      if (fields.disabled) return;
-      const schoolId = document.getElementById('school-color-school').value;
-      const automatic = document.getElementById('school-color-auto').checked;
-      const color = document.getElementById('school-color-picker').value;
-      if (!schoolId || (!automatic && !isSchoolColor(color))) return showToast('Selecciona una escuela y un color válido');
-    
-      fields.disabled = true;
-      try {
-        const db = await openDatabase();
-        const school = await new Promise((resolve, reject) => {
-          const tx = db.transaction('schools', 'readwrite');
-          const store = tx.objectStore('schools');
-          const request = store.get(schoolId);
-          let updated;
-          request.onsuccess = () => {
-            if (!request.result) return;
-            updated = {...request.result, updated_at: new Date().toISOString()};
-            if (automatic) delete updated.display_color;
-            else updated.display_color = color.toLowerCase();
-            store.put(updated);
-          };
-          tx.oncomplete = () => resolve(updated);
-          tx.onabort = () => reject(tx.error);
-        });
-        if (!school) return showToast('La escuela ya no está disponible');
-        localData.schools = localData.schools.map(item => item.school_id === schoolId ? school : item);
-        closeModal('modal-school-color');
-        renderSchedule();
-        showToast('Color de la escuela guardado');
-      } catch (error) {
-        console.error(error);
-        showToast('No se pudo actualizar el color de la escuela');
-      } finally {
-        fields.disabled = false;
-      }
-    }
-
-    function renderSchedule() {
+function renderSchedule() {
       populateScheduleGroupSelect();
       renderArchivedSchedule();
-      const grid = document.getElementById('schedule-week-grid');
-      if (!grid) return;
-    
-      const colorsBySchool = new Map();
-      const days = [1, 2, 3, 4, 5];
-      grid.innerHTML = `<div class="grid grid-cols-5 gap-3">${days.map(day => {
-        const cards = getScheduleForDay(day).map(entry => {
-          const {school, label} = scheduleGroupLabel(entry);
-          let schoolStyle = '';
-          if (school) {
-            if (!colorsBySchool.has(school.school_id)) {
-              colorsBySchool.set(school.school_id, schoolCardColors(school.school_id));
-            }
-            const {accent, ink, tint} = colorsBySchool.get(school.school_id);
-            schoolStyle = ` style="--school-accent:${accent};--school-ink:${ink};--school-tint:${tint}"`;
-          }
-          return `<div class="schedule-school-card rounded-2xl border p-3"${schoolStyle} data-schedule-id="${escapeHTML(entry.schedule_id)}">
-            <div class="schedule-school-time text-xs font-bold">${escapeHTML(entry.start_time)}–${escapeHTML(entry.end_time)}</div>
-            <div class="mt-1 text-sm font-bold">${escapeHTML(label)}</div>
-            ${school ? `<div class="schedule-school-name mt-1 text-[11px] font-semibold">${escapeHTML(school.school_name)}</div>` : ''}
-            <div class="mt-2 flex flex-wrap gap-2">
-              <button type="button" class="text-[11px] font-bold text-[#145b4b]" onclick="openScheduleModal(this.closest('[data-schedule-id]').dataset.scheduleId)">Editar</button>
-              <button type="button" class="text-[11px] font-bold text-[#145b4b]" onclick="openJournalFromSchedule(this.closest('[data-schedule-id]').dataset.scheduleId)">Bitácora</button>
-              <button type="button" class="text-[11px] font-bold text-red-600" onclick="deleteScheduleEntry(this.closest('[data-schedule-id]').dataset.scheduleId)">Archivar clase</button>
-            </div>
-          </div>`;
-        });
-        return `<div>
-          <div class="mb-2 text-sm font-bold text-[#145b4b]">${DAY_NAMES[day]}</div>
-          <div class="space-y-2">${cards.join('') || '<div class="rounded-xl border border-dashed p-3 text-xs text-[#66767a]">Sin clases</div>'}</div>
-        </div>`;
-      }).join('')}</div>`;
+      const grid=document.getElementById('schedule-week-grid'); if(!grid) return;
+      const days=[1,2,3,4,5];
+      grid.innerHTML=`<div class="grid grid-cols-5 gap-3">${days.map(day=>{const entries=getScheduleForDay(day); return `<div><div class="font-bold text-sm text-[#145b4b] mb-2">${DAY_NAMES[day]}</div><div class="space-y-2">${entries.length?entries.map(e=>{const info=scheduleGroupLabel(e); return `<div class="rounded-2xl border border-[#d9e1da] p-3 bg-[#f8faf7]"><div class="text-xs font-bold text-[#145b4b]">${e.start_time}–${e.end_time}</div><div class="font-bold text-sm mt-1">${escapeHTML(info.label)}</div><div class="text-[11px] text-[#66767a] mt-1">${escapeHTML(info.school?.school_name||'')}</div><div class="flex flex-wrap gap-2 mt-2"><button class="text-[11px] font-bold text-[#145b4b]" onclick="openScheduleModal('${e.schedule_id}')">Editar</button><button class="text-[11px] font-bold text-[#145b4b]" onclick="openJournalFromSchedule('${e.schedule_id}')">Bitácora</button><button class="text-[11px] font-bold text-red-600" onclick="deleteScheduleEntry('${e.schedule_id}')">Archivar clase</button></div></div>`;}).join(''):'<div class="rounded-xl border border-dashed p-3 text-xs text-[#66767a]">Sin clases</div>'}</div></div>`;}).join('')}</div>`;
     }
 
     function openScheduleModal(scheduleId='') {
@@ -13187,20 +13037,6 @@ function renderGradebook(preserveDraft = false) {
               ${x.missing.length?`<span class="px-2 py-1 rounded-full bg-amber-100 text-amber-800">${x.missing.length} sin bitácora</span>`:''}
             </div>
           </div>
-          ${x.entries.length ? `<section class="mt-4 rounded-xl bg-[#f7faf7] p-3 text-sm">
-            <h5 class="text-[11px] uppercase font-bold text-[#145b4b]">Bitácoras registradas</h5>
-            <ul class="mt-2 space-y-2">${[...x.entries].sort((a,b) => a.journal_date.localeCompare(b.journal_date)).map(entry => {
-              const session = x.sessions.find(s => s.schedule_id === entry.schedule_id && s.session_date === entry.journal_date);
-              const time = session?.start_time && session?.end_time ? ` · ${session.start_time}–${session.end_time}` : "";
-              const label = `${formatDateForDisplay(entry.journal_date)}${time} · ${entry.topic || "Sin tema"}`;
-              return `<li class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#d9e1da] bg-white px-3 py-2">
-                <span class="min-w-0 break-words">${escapeHTML(label)}</span>
-                <button type="button" class="rounded-lg border border-[#145b4b] px-3 py-2 text-xs font-bold text-[#145b4b]"
-                  data-journal-id="${escapeHTML(entry.journal_id)}" aria-label="Editar bitácora: ${escapeHTML(label)}"
-                  onclick="openJournalModal(this.dataset.journalId)">Editar</button>
-              </li>`;
-            }).join("")}</ul>
-          </section>` : ""}
           <div class="grid md:grid-cols-2 gap-3 mt-4 text-sm">
             ${list('Temas trabajados',x.topics,'bg-slate-50','Sin temas registrados.')}
             ${list('Actividades realizadas',x.activities,'bg-blue-50','Sin actividades descritas.')}
@@ -16437,25 +16273,29 @@ function renderGradebook(preserveDraft = false) {
       }
       const rows = getGradebookStudentsSafe(context.group.group_id).map((student,index)=>{
         const grades = activities.map(activity=>reportActivityResult(activity,results.get(activity.activity_id).get(student.student_id)));
-        const average = averageReportActivities(grades);
+        const counted = grades.filter(row=>row.grade!==null);
+        const average = averageReportActivities(counted);
+        const pending = grades.length-counted.length;
         return {
           number:student.student_number||index+1,
           name:student.full_name||'Alumno',
           missing:grades.filter(row=>row.status==='SE').length,
-          pending:grades.filter(row=>row.grade===null).length,
-          grade:average===null?'Pendiente':average.toFixed(1)
+          pending,
+          grade:average===null?'':average.toFixed(1),
+          gradeStatus:average===null?'Pendiente':pending?'Provisional':'Completo'
         };
       });
       return {activities,rows};
     }
 
     function monthlyEvaluationTableRows(rows) {
-      return rows.map(({number,name,missing,pending,grade})=>`<tr class="border-t">
+      return rows.map(({number,name,missing,pending,grade,gradeStatus})=>`<tr class="border-t">
         <td class="p-2">${escapeHTML(String(number))}</td>
         <th scope="row" class="p-2 text-left">${escapeHTML(name)}</th>
         <td class="p-2 text-center ${missing?'font-semibold text-red-800':''}">${missing}</td>
         <td class="p-2 text-center">${pending}</td>
-        <td class="p-2 text-center">${reportAverageBadge(grade)}</td>
+        <td class="p-2 text-center">${grade ? reportAverageBadge(grade) : 'Pendiente'}
+          ${gradeStatus==='Provisional' ? '<small style="display:block;color:#526267">Provisional</small>' : ''}</td>
       </tr>`).join('') || '<tr><td colspan="5" class="p-3 text-center">No hay alumnos activos en este grupo.</td></tr>';
     }
 
@@ -16477,7 +16317,8 @@ function renderGradebook(preserveDraft = false) {
       if (!print) {
         downloadCSV('evaluacion_mensual_'+month+'_'+term+'.csv',[
           ['Evaluación mensual'],...metadata,[],['Actividades evaluadas',titles.length],
-          ...titles.map(title=>[title]),[],headers,...rows.map(row=>[row.number,row.name,row.missing,row.pending,row.grade])
+          ...titles.map(title=>[title]),[],[...headers,'Estado del promedio'],
+          ...rows.map(row=>[row.number,row.name,row.missing,row.pending,row.grade,row.gradeStatus])
         ]);
         return;
       }
@@ -16497,6 +16338,7 @@ function renderGradebook(preserveDraft = false) {
         </style></head><body>
         <button type="button" onclick="window.print()">Imprimir / Guardar como PDF</button>
         <h1>Evaluación mensual</h1><p>${heading}</p>
+        <p>Un promedio provisional usa las actividades que ya tienen un valor. Las entregas por calificar se incorporan al guardar su nota.</p>
         <h2>Actividades evaluadas (${titles.length})</h2>
         <ul>${titles.map(title=>'<li>'+e(title)+'</li>').join('')}</ul>
         <table><thead><tr>${headers.map(label=>'<th scope="col">'+e(label)+'</th>').join('')}</tr></thead>
@@ -21665,7 +21507,7 @@ function g333Plan(snapshot, rows, now) {
     const issue=g337SchoolIssue(row.incoming,g334DeletionDate(settings.get(g334DeletionKey('schools',row.id))));
     if (issue) throw Error(issue);
     schools.add(row.id);
-    writes.schools.push({school_id:row.id,school_name:row.incoming.school_name.trim(),created_at:now,updated_at:now,...(isSchoolColor(row.incoming.display_color)?{display_color:row.incoming.display_color}:{})});
+    writes.schools.push({school_id:row.id,school_name:row.incoming.school_name.trim(),created_at:now,updated_at:now});
   }
   const studentIds=new Set(snapshot.students.map(row=>row.student_id));
   for (const row of rows.filter(item=>item.store==='groups'&&!item.original)) {
@@ -24355,13 +24197,7 @@ const g257Notice=document.createElement('section');g257Notice.id='g257-sharing-n
 g257Notice.insertAdjacentHTML("afterend","<details id=\"g275-install-share\" class=\"my-3 rounded-xl border p-3 text-xs\">\n  <summary class=\"cursor-pointer font-bold\">Instalar en Android y compartir</summary>\n  <p class=\"mt-2\">En Android, abre la página publicada en Chrome. Pulsa <strong>Instalar</strong> o abre el menú de Chrome y elige <strong>Instalar aplicación</strong> o <strong>Agregar a pantalla de inicio</strong>.</p>\n  <p class=\"mt-2\">Comparte el enlace. Cada docente debe usar su propio dispositivo o perfil de navegador y confirmar el correo que muestra Google Drive antes de guardar un respaldo. Si Google indica que la app está en pruebas, el administrador debe autorizar su cuenta en Google Cloud.</p>\n  <p class=\"mt-2\"><strong>Antes de compartir:</strong> abre el enlace con dos cuentas autorizadas en perfiles separados. Usa grupos ficticios, guarda un respaldo en cada cuenta y confirma que cada perfil recupera su propio grupo.</p>\n</details>");
 g131Topics.push({id:'sharing-own-account',title:'Compartir con otros docentes',intro:'Comparte el enlace; cada docente usa sus propios registros y cuenta.',steps:['Usa dispositivo o perfil propio; cambiar de cuenta de Google no separa los datos locales.','No compartas respaldos, fotografías o reportes con datos reales.','Abre tu propio enlace HTTPS de Excel si lo necesitas. Se retiró la referencia fija de la creadora.'],note:'No es una certificación de seguridad. Quedan pendientes dependencias externas, importaciones y configuración real de OAuth y alojamiento.'});
 </script><style>
-.schedule-school-card { background-color: var(--school-tint, #f8faf7); border-color: #d9e1da; border-inline-start: 5px solid var(--school-accent, #d9e1da); }
-.schedule-school-time { color: var(--school-ink, #145b4b); }
-.schedule-school-name { color: var(--school-ink, #66767a); overflow-wrap: anywhere; }
-.group-card.presentation-school-card {
-  background-color: var(--school-tint, #fff);
-  border-inline-start: 5px solid var(--school-accent);
-}
+.presentation-school-card { border-inline-start: 5px solid var(--school-accent); }
 .presentation-badge { display: inline-flex; align-items: center; gap: .3rem; border-radius: .5rem; padding: .2rem .5rem; font-weight: 700; font-size: .75rem; line-height: 1.3; overflow-wrap: anywhere; }
 .presentation-school { background: var(--school-tint); color: var(--school-ink); }
 .presentation-shift-morning { color: #78350f; background: #fef3c7; }
@@ -24384,14 +24220,7 @@ g131Topics.push({id:'sharing-own-account',title:'Compartir con otros docentes',i
 <script id="g258-safe-group-cards">/* Group cards use text nodes and event listeners; IDs never become JavaScript source. */
 function g258Element(tag,className,text){const element=document.createElement(tag);element.className=className||'';if(text!==undefined)element.textContent=String(text??'');return element;}
 
-function schoolCardColors(schoolId, color = localData.schools.find(school => school.school_id === schoolId)?.display_color) {
-  if (isSchoolColor(color)) {
-    return {
-      accent: color,
-      ink: g74Mix(color, '#000000', 0.62),
-      tint: g74Mix(color, '#ffffff', 0.84)
-    };
-  }
+function schoolCardColors(schoolId) {
   const schoolIds = localData.schools.slice().sort((a,b)=>
     String(a.created_at||'').localeCompare(String(b.created_at||'')) ||
     String(a.school_id).localeCompare(String(b.school_id))).map(school=>school.school_id);
