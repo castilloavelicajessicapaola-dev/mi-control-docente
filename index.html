@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G512 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G512.1 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -510,9 +510,9 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
     </div>
     <p id="g116-notice" class="g116-notice" role="status">Selecciona un grupo para comenzar.</p>
     <details class="g116-card g116-no-project"><summary>Participantes de la sesión <span id="g116-pool-count" class="g116-badge"></span></summary>
-      <p class="g116-muted">Solo se muestran alumnos activos. La selección afecta a los equipos y al selector; no cambia la asistencia.</p>
-      <div class="g116-actions"><button type="button" class="g116-btn secondary" onclick="g116ToggleParticipants(true)">Seleccionar todos</button><button type="button" class="g116-btn secondary" onclick="g116ToggleParticipants(false)">Limpiar selección</button><label class="g116-inline"><input id="g116-exclude-absent" type="checkbox" checked onchange="g116UpdatePool()"> Excluir ausentes registrados para esta fecha (F, FJ y SA)</label></div>
-      <p class="g116-muted">Si no hay asistencia registrada, el alumno se incluye.</p><div id="g116-roster" class="g116-roster"></div>
+      <p class="g116-muted">Por defecto se incluye a todo el grupo activo. Puedes elegir participantes o filtrar por asistencia para esta sesión.</p>
+      <div class="g116-actions"><button type="button" class="g116-btn secondary" onclick="g116SelectWholeGroup()">Incluir a todo el grupo</button><button type="button" class="g116-btn secondary" onclick="g116ToggleParticipants(false)">Limpiar selección</button><label class="g116-inline"><input id="g116-exclude-absent" type="checkbox" onchange="g116UpdatePool()"> Excluir ausentes registrados para esta fecha (F, FJ y SA)</label></div>
+      <p class="g116-muted">Al activar el filtro se excluyen F, FJ y SA de la fecha seleccionada. La selección solo afecta esta sesión del Aula y no cambia la asistencia.</p><div id="g116-roster" class="g116-roster"></div>
     </details>
     <div class="g116-grid">
       <article class="g116-card"><p class="g116-eyebrow">Participación distribuida</p><h3 class="serif">Ruleta sin repetición</h3><p id="g116-round-info" class="g116-muted"></p>
@@ -20657,7 +20657,13 @@ function g116Pool(){
   const absent=new Set(g116El('exclude-absent')?.checked?(localData.attendance||[]).filter(a=>a.group_id===groupId&&a.attendance_date===date&&['F','FJ','SA'].includes(a.attendance_status)).map(a=>a.student_id):[]);
   return roster.filter(s=>selected.has(s.student_id)&&!absent.has(s.student_id)).map(s=>s.student_id);
 }
-function g116UpdatePool(){if(g116El('pool-count'))g116El('pool-count').textContent=g116Pool().length+' participantes disponibles';g116RenderPicker();if(g116TeamDrafts.has(g116TeamDraftKey(g116Context())))g116RenderTeams();}
+function g116UpdatePool(){
+  const context = g116Context();
+  const badge = g116El('pool-count');
+  if (badge) badge.textContent = g116Pool().length+' de '+g116Roster(context.groupId).length+' alumnos activos disponibles';
+  g116RenderPicker();
+  if (g116TeamDrafts.has(g116TeamDraftKey(context)) || g116State(context.groupId).teams) g116RenderTeams();
+}
 function g116AtomicSetting(key,change){
   const run=async()=>{
     const db=await openDatabase();
@@ -20703,6 +20709,10 @@ function g116RenderRoster(){
   g116UpdatePool();g117PopulateStudents();
 }
 function g116ContextChanged(){if(!g116El('date').value)g116El('date').value=getLocalDateISO();g116RenderRoster();g116RenderOutputs();g116Notice('Información del grupo y la fecha seleccionados.');}
+function g116SelectWholeGroup(){
+  g116El('exclude-absent').checked = false;
+  g116ToggleParticipants(true);
+}
 function g116ToggleParticipants(checked){document.querySelectorAll('#g116-roster input').forEach(e=>e.checked=checked);g116UpdatePool();}
 function g116RenderOutputs(){g116RenderTeams();g116RenderPicker();g116RenderExit();g116RenderHistory();g117RenderParticipation();g116TimerTick();g509Render();}
 
@@ -21262,6 +21272,7 @@ function g116RenderTeams() {
   const distribution = draft || g116State(groupId).teams;
   const body = g116El('teams');
   const outdated = Boolean(draft && !g116TeamPoolMatches(draft));
+  const savedDiffers = Boolean(!draft && distribution && !g116TeamPoolMatches(distribution));
   g116El('team-draft-actions').hidden = !draft;
   g116El('team-save').disabled = !draft || outdated || g116Busy;
   g116El('team-preview').textContent = draft ? 'Volver a mezclar' : 'Previsualizar equipos';
@@ -21276,7 +21287,8 @@ function g116RenderTeams() {
     draft ? 'Propuesta sin guardar' : 'Equipos guardados',
     sizes.length+' '+(sizes.length===1?'equipo':'equipos'),
     count+' '+(count===1?'integrante':'integrantes'),
-    outdated ? 'Cambió la selección de participantes. Vuelve a mezclar.' : ''
+    outdated ? 'Cambió la selección de participantes. Vuelve a mezclar.' : '',
+    savedDiffers ? 'La selección actual difiere de los equipos guardados. Previsualiza equipos para actualizar la distribución.' : ''
   ].filter(Boolean).join(' · ');
   body.innerHTML = distribution.items.map(team=>{
     const options = distribution.items.map(target=>`<option value="${escapeHTML(target.id)}"
