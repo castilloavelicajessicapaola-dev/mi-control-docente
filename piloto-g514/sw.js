@@ -3,7 +3,7 @@
 
 const scope = new URL(self.registration.scope);
 const prefix = 'mi-control-docente-' + scope.href + '-';
-const cacheName = prefix + 'G514';
+const cacheName = prefix + 'G514-traslados-1';
 const entries = [
   'index.html',
   'manifest.webmanifest',
