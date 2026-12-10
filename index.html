@@ -106,7 +106,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link id="mcd-tab-icon" rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G512.4 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G512.7 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -435,6 +435,46 @@
     border: 1px solid #d6bed9;
   }
   #g116-team-view-options { margin: .55rem 0 .9rem; }
+  #g116-participant-panel { scroll-margin-top: 10rem; }
+  #g116-team-coverage {
+    background: #edf5ef;
+    border: 1px solid #b5c7bc;
+    border-radius: .8rem;
+    padding: .8rem 1rem;
+    margin: .65rem 0 1rem;
+  }
+  #g116-team-coverage[hidden], #g116-team-roster-warning[hidden] { display: none !important; }
+  #g116-team-coverage[data-warning] { background: #fff5df; border-color: #af7c2b; }
+  #g116-team-add-pending[hidden] { display: none !important; }
+  #g116-teams .team-new-member {
+    display: inline-block;
+    margin-inline-start: .4rem;
+    color: #195840;
+    background: #def2e7;
+    border-radius: .5rem;
+    padding: .1rem .5rem;
+    font-size: .875rem;
+    font-weight: 650;
+  }
+  #g116-team-excluded { margin-top: .8rem; }
+  #g116-team-excluded[hidden], #g116-team-include-cleared[hidden] { display: none !important; }
+  #g116-team-excluded-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: .5rem;
+    margin: .65rem 0;
+    padding: 0;
+    list-style: none;
+  }
+  #g116-team-excluded-list li {
+    padding: .45rem .65rem;
+    border: 1px solid #b5c7bc;
+    border-radius: .5rem;
+    background: #fff;
+    overflow-wrap: anywhere;
+  }
+  #g116-team-excluded-list small { display: block; color: #52646a; font-size: .875rem; }
+  #g116-team-roster-warning { color: #614309; font-weight: 650; margin-top: .3rem; }
   #g116-shell #g116-team-view-options label { flex: 0 1 18rem; }
   #g116-teams > .g116-team[hidden],
   #g116-team-view-options[hidden] { display: none !important; }
@@ -776,7 +816,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
       <button type="button" class="g116-btn secondary" onclick="g116ExportSession()">Descargar sesión CSV</button>
     </div>
     <p id="g116-notice" class="g116-notice" role="status">Selecciona un grupo para comenzar.</p>
-    <details class="g116-card g116-no-project"><summary>Participantes de la sesión <span id="g116-pool-count" class="g116-badge"></span></summary>
+    <details id="g116-participant-panel" class="g116-card g116-no-project"><summary>Participantes de la sesión <span id="g116-pool-count" class="g116-badge"></span></summary>
       <p class="g116-muted">Por defecto se incluye a todo el grupo activo. Puedes elegir participantes o filtrar por asistencia para esta sesión.</p>
       <div class="g116-actions"><button type="button" class="g116-btn secondary" onclick="g116SelectWholeGroup()">Incluir a todo el grupo</button><button type="button" class="g116-btn secondary" onclick="g116ToggleParticipants(false)">Limpiar selección</button><label class="g116-inline"><input id="g116-exclude-absent" type="checkbox" onchange="g116UpdatePool()"> Excluir ausentes registrados para esta fecha (F, FJ y SA)</label></div>
       <p class="g116-muted">Al activar el filtro se excluyen F, FJ y SA de la fecha seleccionada. La selección solo afecta esta sesión del Aula y no cambia la asistencia.</p><div id="g116-roster" class="g116-roster"></div>
@@ -837,7 +877,23 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
           <button id="g116-team-preview" data-g116-write type="button" class="g116-btn" onclick="g116GenerateTeams()">Previsualizar equipos</button>
         </div>
       </div>
+      <div id="g116-team-coverage" class="g116-no-project" hidden>
+        <div role="status">
+          <p id="g116-team-roster-count"></p>
+          <p id="g116-team-roster-warning" hidden></p>
+        </div>
+        <details id="g116-team-excluded" hidden>
+          <summary>Ver alumnos fuera de la selección <span id="g116-team-excluded-count" class="g116-badge"></span></summary>
+          <ul id="g116-team-excluded-list"></ul>
+          <button id="g116-team-include-cleared" type="button" class="g116-btn secondary"
+            onclick="g116IncludeClearedParticipants()" hidden>Incluir a los desmarcados</button>
+        </details>
+        <button id="g116-team-review" type="button" class="g116-btn secondary mt-2"
+          onclick="g116ReviewTeamParticipants()">Revisar participantes</button>
+      </div>
       <p id="g116-team-summary" class="g116-muted" role="status"></p>
+      <button id="g116-team-add-pending" class="g116-btn secondary g116-no-project mb-2"
+        type="button" data-g116-write onclick="g116PreviewPendingAdditions()" hidden>Agregar pendientes a los equipos</button>
       <div class="g116-no-project">
         <div id="g116-team-draft-actions" hidden>
           <div class="g116-actions">
@@ -854,6 +910,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
         </label>
         <button id="g116-team-edit" type="button" class="g116-btn secondary g116-no-project" aria-pressed="false"
           aria-controls="g116-teams" onclick="g116SetTeamEditing(this.getAttribute('aria-pressed') !== 'true')">Editar equipos y roles</button>
+        <button id="g116-print-teams" type="button" class="g116-btn secondary g116-no-project" onclick="g116PrintTeams()">Imprimir equipos</button>
       </div>
       <div id="g116-teams" class="g116-teams"></div>
     </article>
@@ -20935,17 +20992,43 @@ function g116BuildTeams(ids,mode,amount,random=Math.random){
   const teams=Array.from({length:count},(_,i)=>({id:'team-'+(i+1),name:'Equipo '+(i+1),members:[]}));
   g116Shuffle(unique,random).forEach((id,i)=>teams[i%count].members.push(id));return teams;
 }
-function g116Pool(){
-  const {groupId,date}=g116Context(),roster=g116Roster(groupId),selected=new Set([...document.querySelectorAll('#g116-roster input:checked')].map(e=>e.value));
-  const absent=new Set(g116El('exclude-absent')?.checked?(localData.attendance||[]).filter(a=>a.group_id===groupId&&a.attendance_date===date&&['F','FJ','SA'].includes(a.attendance_status)).map(a=>a.student_id):[]);
-  return roster.filter(s=>selected.has(s.student_id)&&!absent.has(s.student_id)).map(s=>s.student_id);
+const g116AttendanceExclusions = new Map([
+  ['F','Falta'], ['FJ','Falta justificada'], ['SA','Salida anticipada']
+]);
+function g116ParticipantSelection({groupId,date}=g116Context()) {
+  const roster = g116Roster(groupId);
+  const inputs = new Map(Array.from(g116El('roster').querySelectorAll('input[type="checkbox"]'),
+    input => [input.value,input]));
+  const attendance = new Map();
+  if (g116El('exclude-absent').checked) {
+    for (const record of localData.attendance || []) {
+      const {student_id,group_id,attendance_date,attendance_status} = record;
+      if (group_id === groupId && attendance_date === date && g116AttendanceExclusions.has(attendance_status)) {
+        attendance.set(student_id,g116AttendanceExclusions.get(attendance_status));
+      }
+    }
+  }
+  const included = [];
+  const excluded = [];
+  for (const {student_id:id} of roster) {
+    if (attendance.has(id)) {
+      excluded.push({id,reason:attendance.get(id)+' · filtro de asistencia'});
+    } else if (!inputs.get(id)?.checked) {
+      excluded.push({id,reason:'Sin marcar en participantes',input:inputs.get(id)});
+    } else {
+      included.push(id);
+    }
+  }
+  return {active:roster.length,included,excluded};
 }
-function g116UpdatePool(){
-  const context = g116Context();
-  const badge = g116El('pool-count');
-  if (badge) badge.textContent = g116Pool().length+' de '+g116Roster(context.groupId).length+' alumnos activos disponibles';
+function g116Pool() {
+  return g116ParticipantSelection().included;
+}
+function g116UpdatePool() {
+  const selection = g116ParticipantSelection();
+  g116El('pool-count').textContent = selection.included.length+' de '+selection.active+' alumnos activos disponibles';
   g116RenderPicker();
-  if (g116TeamDrafts.has(g116TeamDraftKey(context)) || g116State(context.groupId).teams) g116RenderTeams();
+  g116RenderTeams(selection);
 }
 function g116AtomicSetting(key,change){
   const run=async()=>{
@@ -21506,8 +21589,7 @@ const g116TeamDrafts = new Map();
 function g116TeamDraftKey({groupId,date}) {
   return JSON.stringify([groupId,date]);
 }
-function g116TeamPoolMatches(draft) {
-  const ids = new Set(g116Pool());
+function g116TeamPoolMatches(draft, ids = new Set(g116Pool())) {
   return ids.size===draft.participantIds.length && draft.participantIds.every(id=>ids.has(id));
 }
 function g116GenerateTeams() {
@@ -21526,6 +21608,42 @@ function g116GenerateTeams() {
     g116Notice('Propuesta lista para revisar.');
   } catch (error) {g116Notice(error.message,true);}
 }
+function g116PendingAdditions(distribution, pool) {
+  if (!distribution?.items.length) return [];
+  const assigned = new Set();
+  for (const team of distribution.items) {
+    for (const id of team.members) {
+      if (!pool.has(id) || assigned.has(id)) return [];
+      assigned.add(id);
+    }
+  }
+  return [...pool].filter(id=>!assigned.has(id));
+}
+
+function g116PreviewPendingAdditions() {
+  const context = g116Context();
+  const key = g116TeamDraftKey(context);
+  if (g116Busy || !context.groupId || g116TeamDrafts.has(key)) return;
+  const saved = g116State(context.groupId).teams;
+  const participantIds = g116Pool();
+  const pending = g116PendingAdditions(saved,new Set(participantIds));
+  if (!pending.length) {
+    g116RenderTeams();
+    return g116Notice('Revisa la selección de participantes y los equipos guardados.',true);
+  }
+  const items = saved.items.map(team=>({...team,members:[...team.members]}));
+  for (const id of pending) {
+    const smallest = items.reduce((best,team)=>team.members.length<best.members.length ? team : best);
+    smallest.members.push(id);
+  }
+  g116TeamDrafts.set(key,{
+    participantIds,items,roles:{...saved.roles},baseline:JSON.stringify(saved),addedIds:pending
+  });
+  g116RenderTeams();
+  g116Notice('Propuesta lista. Revisa los integrantes nuevos y guarda los equipos si te conviene el reparto.');
+  g116El('team-save').focus({preventScroll:true});
+}
+
 function g116DiscardTeams() {
   if (g116Busy) return;
   g116TeamDrafts.delete(g116TeamDraftKey(g116Context()));
@@ -21535,7 +21653,7 @@ async function g116SaveTeams() {
   const context = g116Context(), key = g116TeamDraftKey(context);
   const draft = g116TeamDrafts.get(key);
   if (g116Busy || !draft) return;
-  if (!g116TeamPoolMatches(draft)) return g116Notice('Cambió la selección de participantes. Vuelve a mezclar para actualizarla.',true);
+  if (!g116TeamPoolMatches(draft)) return g116Notice(draft.addedIds ? 'Cambió la selección. Descarta la propuesta y vuelve a agregar a los pendientes.' : 'Cambió la selección de participantes. Vuelve a mezclar para actualizarla.',true);
   if (draft.baseline!=='null' && !confirm('¿Sustituir los equipos guardados de este grupo por la propuesta?')) return;
   return g116Action(async()=>{
     await g116AtomicSetting(g116StateKey(context.groupId),old=>{
@@ -21568,18 +21686,134 @@ function g116ApplyTeamView() {
   const selected = g116El('team-view').value;
   const grid = g116El('teams');
   grid.classList.toggle('class-team-focused', Boolean(selected));
+  g116El('print-teams').textContent = selected ? 'Imprimir este equipo' : 'Imprimir equipos';
   for (const card of grid.querySelectorAll('[data-team-card]')) {
     card.hidden = Boolean(selected && card.dataset.teamCard !== selected);
   }
 }
 
-function g116RenderTeams() {
+function g116ReviewTeamParticipants() {
+  const panel = g116El('participant-panel');
+  panel.open = true;
+  panel.querySelector('summary').focus({preventScroll:true});
+  panel.scrollIntoView({block:'start'});
+}
+
+function g116IncludeClearedParticipants() {
+  const cleared = g116ParticipantSelection().excluded.filter(student=>student.input);
+  if (!cleared.length) return;
+  for (const student of cleared) student.input.checked = true;
+  g116UpdatePool();
+  g116El('team-review').focus({preventScroll:true});
+}
+
+function g116RenderTeamCoverage(groupId, selection, distribution) {
+  const panel = g116El('team-coverage');
+  panel.hidden = !groupId;
+  if (!groupId) return;
+  const {active,included,excluded} = selection;
+  const outside = excluded.length;
+  const details = g116El('team-excluded');
+  details.hidden = !outside;
+  if (!outside) details.open = false;
+  g116El('team-excluded-count').textContent = String(outside);
+  g116El('team-excluded-list').replaceChildren(...excluded.map(({id,reason})=>{
+    const item = document.createElement('li');
+    const name = document.createElement('strong');
+    const cause = document.createElement('small');
+    name.textContent = g116StudentLabel(id,groupId);
+    cause.textContent = reason;
+    item.append(name,cause);
+    return item;
+  }));
+  g116El('team-include-cleared').hidden = !excluded.some(student=>student.input);
+  const counts = [included.length+' de '+active+' alumnos activos incluidos'];
+  if (outside) counts.push(outside+' fuera de la selección');
+  if (distribution) {
+    const assigned = new Set(distribution.items.flatMap(team=>team.members));
+    const pending = included.filter(id=>!assigned.has(id)).length;
+    if (pending) counts.push(pending+' por asignar de la selección actual');
+  }
+  g116El('team-roster-count').textContent = counts.join(' · ');
+
+  let warning = '';
+  try {
+    const expected = g213Expected(localData.settings?.[g213Key(groupId)],groupId);
+    if (expected !== null && expected !== active) {
+      warning = 'Lista activa: '+active+' de '+expected+' esperados. Revisa la lista guardada de este grupo.';
+    }
+  } catch {
+    warning = 'Revisa el total esperado que se guardó para este grupo.';
+  }
+  const warningLabel = g116El('team-roster-warning');
+  warningLabel.textContent = warning;
+  warningLabel.hidden = !warning;
+  panel.toggleAttribute('data-warning',Boolean(warning));
+}
+
+function g116TeamRoleLabel(distribution, studentId, index) {
+  return g116AssignedRole(distribution,studentId) || g116Roles[index % g116Roles.length];
+}
+
+function g116PrintableTeams(context, distribution, selectedTeam, status) {
+  const {groupId,date} = context;
+  const groupLabel = g116El('group').selectedOptions[0]?.textContent || 'Grupo';
+  const teams = distribution.items.filter(team => !selectedTeam || team.id === selectedTeam);
+  const sections = teams.map(team => {
+    const rows = team.members.map((id,index) => {
+      const name = escapeHTML(g116StudentLabel(id,groupId));
+      const role = escapeHTML(g116TeamRoleLabel(distribution,id,index));
+      return '<li><strong>'+name+'</strong><span>'+role+'</span></li>';
+    }).join('');
+    return '<section><h2>'+escapeHTML(team.name)+'</h2>'+
+      (rows ? '<ul>'+rows+'</ul>' : '<p>Sin integrantes.</p>')+'</section>';
+  }).join('');
+  return '<!doctype html><html lang="es-MX"><head><meta charset="utf-8">'+
+    '<title>Equipos y roles · Mi Control Docente</title><style>'+
+    '@page{margin:14mm}body{margin:0;color:#172226;font:12pt/1.45 system-ui,sans-serif}'+
+    'h1{font-size:21pt;margin:0 0 6px}h2{font-size:14pt;margin:0 0 6px;break-after:avoid}'+
+    'section{margin-top:14px;border:1px solid #97a79c;border-radius:8px;padding:10px;break-inside:avoid;overflow-wrap:anywhere}'+
+    'ul{list-style:none;padding:0;margin:0}li{border-top:1px solid #d9e1da;padding:5px 0;break-inside:avoid}'+
+    'li span{display:block;font-size:11pt}p{margin:4px 0}</style></head><body>'+
+    '<h1>Equipos y roles</h1><p>'+escapeHTML(groupLabel)+' · '+escapeHTML(date)+'</p>'+
+    '<p>'+escapeHTML(status)+'</p>'+sections+'</body></html>';
+}
+
+function g116PrintTeams() {
+  const context = g116Context();
+  const draft = g116TeamDrafts.get(g116TeamDraftKey(context));
+  const distribution = draft || g116State(context.groupId).teams;
+  if (!context.groupId || !distribution?.items.length) return;
+  const selected = g116El('team-view').value;
+  const status = g116El('team-summary').textContent;
+  const printWindow = window.open('','_blank');
+  if (!printWindow) {
+    showToast('Permite las ventanas emergentes para imprimir los equipos.');
+    return;
+  }
+  printWindow.opener = null;
+  printWindow.document.write(g116PrintableTeams(context,distribution,selected,status));
+  printWindow.document.close();
+  printWindow.focus();
+  printWindow.print();
+}
+
+function g116RenderTeams(selection = g116ParticipantSelection()) {
   const context = g116Context(), {groupId} = context;
   const draft = g116TeamDrafts.get(g116TeamDraftKey(context));
   const distribution = draft || g116State(groupId).teams;
   const body = g116El('teams');
-  const outdated = Boolean(draft && !g116TeamPoolMatches(draft));
-  const savedDiffers = Boolean(!draft && distribution && !g116TeamPoolMatches(distribution));
+  const pool = new Set(selection.included);
+  const outdated = Boolean(draft && !g116TeamPoolMatches(draft,pool));
+  const savedDiffers = Boolean(!draft && distribution && !g116TeamPoolMatches(distribution,pool));
+  g116RenderTeamCoverage(groupId,selection,distribution);
+  const addPending = g116El('team-add-pending');
+  const pending = !draft && groupId ? g116PendingAdditions(distribution,pool) : [];
+  addPending.hidden = !pending.length;
+  addPending.textContent = pending.length === 1 ? 'Agregar 1 pendiente a los equipos' :
+    'Agregar '+pending.length+' pendientes a los equipos';
+  addPending.disabled = g116Busy;
+  const additions = new Set(draft?.addedIds || []);
   g116El('team-draft-actions').hidden = !draft;
   g116El('team-save').disabled = !draft || outdated || g116Busy;
   g116El('team-preview').textContent = draft ? 'Volver a mezclar' : 'Previsualizar equipos';
@@ -21609,8 +21843,11 @@ function g116RenderTeams() {
     draft ? 'Propuesta sin guardar' : 'Equipos guardados',
     sizes.length+' '+(sizes.length===1?'equipo':'equipos'),
     count+' '+(count===1?'integrante':'integrantes'),
-    outdated ? 'Cambió la selección de participantes. Vuelve a mezclar.' : '',
-    savedDiffers ? 'La selección actual difiere de los equipos guardados. Previsualiza equipos para actualizar la distribución.' : ''
+    additions.size ? additions.size+' '+(additions.size===1?'integrante nuevo':'integrantes nuevos') : '',
+    outdated ? (draft.addedIds ? 'Cambió la selección. Descarta la propuesta para revisar a los pendientes.' : 'Cambió la selección de participantes. Vuelve a mezclar.') : '',
+    savedDiffers ? 'La selección actual difiere de los equipos guardados. '+(pending.length ?
+      'Puedes agregar a los pendientes o previsualizar un reparto nuevo.' :
+      'Revisa la selección o previsualiza un reparto nuevo.') : ''
   ].filter(Boolean).join(' · ');
   body.innerHTML = distribution.items.map(team=>{
     const options = distribution.items.map(target=>`<option value="${escapeHTML(target.id)}"
@@ -21618,9 +21855,10 @@ function g116RenderTeams() {
     const members = team.members.map((id,index)=>{
       const label = escapeHTML(g116StudentLabel(id,groupId));
       const assignedRole = g116AssignedRole(distribution,id);
-      const shownRole = assignedRole || g116Roles[index%g116Roles.length];
+      const shownRole = g116TeamRoleLabel(distribution,id,index);
       const roleOptions = ["",...g116Roles,"Sin rol"].map(role=>`<option value="${escapeHTML(role)}" ${role===assignedRole?"selected":""}>${escapeHTML(role || "Automático")}</option>`).join("");
-      return `<li class="g506-member"><div><span class="class-team-name">${label}</span><small class="class-team-role">${escapeHTML(shownRole)}</small></div>
+      const newMember = additions.has(id) ? '<span class="team-new-member">Nuevo</span>' : '';
+      return `<li class="g506-member"><div><span class="class-team-name">${label}${newMember}</span><small class="class-team-role">${escapeHTML(shownRole)}</small></div>
         <div class="g506-member-controls g116-no-project">
         <label><span>Rol</span><select name="role" data-g116-write data-student-id="${escapeHTML(id)}" aria-label="Rol de ${label}" onchange="g116ChangeTeamRole(this)">${roleOptions}</select></label>
         <label><span>Mover</span><span class="g116-sr"> a ${label}</span>
