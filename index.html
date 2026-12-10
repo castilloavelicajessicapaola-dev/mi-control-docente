@@ -106,7 +106,7 @@
   <meta name="theme-color" content="#145b4b">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <title>Mi Control Docente G512.2 - Sistema Integral de Gestión Escolar Local</title>
+  <title>Mi Control Docente G512.3 - Sistema Integral de Gestión Escolar Local</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -416,6 +416,127 @@
 @media(max-width:480px){.g116-roster,.g116-teams{grid-template-columns:1fr}.g116-heading h2{font-size:27px}.g116-clock{font-size:54px}.g116-history li{flex-direction:column;gap:3px}}
 
 </style>
+<style id="classroom-readability-styles">
+@media screen {
+  :is(#today-view,#groups-view,#attendance-view,#activities-view,#classroom-group-view,#settings-view)
+  :is(.text-xs,[class~="text-[10px]"],[class~="text-[11px]"]) {
+    font-size: .875rem;
+    line-height: 1.45;
+  }
+  :is(#today-view,#groups-view,#attendance-view,#activities-view,#classroom-group-view,#settings-view)
+  :is(input,select,textarea).text-sm { font-size: .9375rem; }
+  .desktop-nav .nav-item { font-size: .9375rem; }
+  header.sticky > div, header.sticky > div > div:last-child { flex-wrap: wrap; }
+  header.sticky > div > div { min-width: 0; }
+  #interactive-classroom-view { overflow-x: clip; }
+  #g116-shell { font-size: 1rem; line-height: 1.55; }
+  #g116-shell .g116-heading h2 { font-size: clamp(1.75rem, 1.3rem + 1vw, 2.35rem); }
+  #g116-shell h3 { font-size: 1.45rem; }
+  #g116-shell h4 { font-size: 1.15rem; line-height: 1.3; }
+  #g116-shell .g116-eyebrow { font-size: .85rem; letter-spacing: .06em; }
+  #g116-shell :is(.g116-muted,.g116-notice,.g116-badge,.g116-table th,.g116-history small,
+                  .g116-kpis small,.g117-kpis small,.g511-table-wrap small,.text-xs,.text-sm) {
+    font-size: .9375rem;
+    line-height: 1.5;
+  }
+  #g116-shell label { font-size: .9375rem; }
+  #g116-shell :is(select,input[type=date],input[type=number],input[type=text],textarea),
+  #modal-g117-team-participation :is(input[type=text],.g116-btn) {
+    font-size: 1rem;
+    min-height: max(2.75rem, calc(44px / var(--display-scale, 1)));
+  }
+  #g116-shell :is(.g116-btn,.g116-chip) {
+    font-size: .9375rem;
+    min-height: max(2.75rem, calc(44px / var(--display-scale, 1)));
+  }
+  #g116-shell .g116-btn:enabled:hover,
+  .classroom-shortcuts a:hover { box-shadow: 0 0 0 2px var(--brand,#145b4b); }
+  #g116-shell .g116-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+  }
+  #g116-shell :is(.g116-card,.g116-context > label,.g116-actions > label) { min-width: 0; }
+  #g116-shell .g116-actions > label { max-width: 100%; }
+  #g116-shell .g116-context { gap: .75rem 1rem; }
+
+  .classroom-shortcuts { display: flex; flex-wrap: wrap; gap: .55rem; margin-bottom: 1rem; }
+  .classroom-shortcuts a {
+    display: inline-flex;
+    align-items: center;
+    min-height: max(2.75rem, calc(44px / var(--display-scale, 1)));
+    padding: .45rem .85rem;
+    border: 1px solid #9ab3a7;
+    border-radius: .75rem;
+    background: #fff;
+    color: var(--brand,#145b4b);
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .classroom-shortcuts a:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+  #g116-shell :is(#aula-ruleta,#aula-temporizador,#aula-equipos,#aula-cierre) { scroll-margin-top: 10rem; }
+  #g116-projection[aria-pressed="true"],
+  #g116-team-edit[aria-pressed="true"] { background: var(--brand,#145b4b); color: #fff; }
+
+  #g116-shell .g116-teams {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    align-items: start;
+    gap: 1rem;
+  }
+  #g116-teams > .g116-error { grid-column: 1 / -1; padding: .75rem; border-radius: .65rem; }
+  #g116-teams > .g116-team {
+    --team-accent: #166553;
+    --team-tint: #e7f5ee;
+    min-width: 0;
+    padding: 0;
+    border-color: #b7c7bd;
+    background: #fff;
+  }
+  #g116-teams > .g116-team:nth-of-type(4n + 2) { --team-accent: #2b5390; --team-tint: #eaf1fc; }
+  #g116-teams > .g116-team:nth-of-type(4n + 3) { --team-accent: #674087; --team-tint: #f3ebf9; }
+  #g116-teams > .g116-team:nth-of-type(4n + 4) { --team-accent: #805022; --team-tint: #fbf0df; }
+  .class-team-header {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: .4rem .75rem;
+    padding: .8rem 1rem;
+    border-top: .25rem solid var(--team-accent);
+    border-radius: .85rem .85rem 0 0;
+    color: var(--team-accent);
+    background: var(--team-tint);
+    overflow-wrap: anywhere;
+  }
+  #g116-shell .class-team-header h4 { flex: 1 1 7rem; margin: 0; }
+  .class-team-count { font-size: .875rem; font-weight: 700; }
+  #g116-teams .class-team-body { padding: .15rem .85rem .75rem; }
+  #g116-teams .g506-member { gap: .45rem; padding: .65rem .15rem; font-size: 1rem; }
+  #g116-teams .g506-member:first-child { border-top: 0; }
+  #g116-teams .class-team-name { display: block; font-weight: 650; }
+  #g116-teams .class-team-role {
+    display: inline-block;
+    margin-top: .2rem;
+    padding: .1rem .55rem;
+    border-radius: .5rem;
+    color: var(--team-accent);
+    background: var(--team-tint);
+    font-size: .875rem;
+  }
+  #g116-teams .g506-member-controls select { width: 100%; max-width: 100%; }
+  #g116-teams:not([data-editing]) :is(.g506-member-controls,.class-team-rename) { display: none; }
+  #g116-teams .class-team-footer { margin-top: .55rem; }
+  #g116-teams .class-team-footer .g116-btn { width: 100%; }
+  #g116-shell.g116-projector #g116-teams .g506-member { font-size: 1.25rem; }
+  #g116-shell.g116-projector #g116-teams :is(.class-team-role,.class-team-count) { font-size: 1rem; }
+  #g116-shell.g116-projector .class-team-header h4 { font-size: 1.4rem; }
+  #g116-shell.g116-projector #g116-teams .class-team-footer { display: none; }
+  #g116-shell .g510-team h5 { font-size: 1.1rem; }
+  #modal-g117-team-participation .g117-modal-box :is(p,label,small) { font-size: .9375rem; }
+  #modal-g117-team-participation .g117-member-list label { padding-block: .5rem; }
+  body.high-contrast #g116-teams :is(.class-team-header,.class-team-role) {
+    color: #111;
+    background: #f2f2f2;
+  }
+}
+</style>
 <style id="g131-help-styles">#g131-header-help{display:inline-flex;align-items:center;gap:5px;border:1px solid #8ab4a4;border-radius:10px;background:white;color:#145b4b;font:inherit;font-size:12px;font-weight:700;padding:8px 10px;cursor:pointer;flex-shrink:0}.g131-help-button{border:1px solid #b6c7bc;border-radius:9px;background:#f5faf6;color:#145b4b;padding:8px 11px;font:inherit;font-size:12px;font-weight:650;cursor:pointer;margin:6px 0}.g131-inline-help{border:1px solid #c8dbcf;background:#f5faf6;border-radius:14px;padding:12px 16px;margin:0 0 18px;color:#172226;font-size:13px;line-height:1.65}.g131-inline-help summary{font-weight:700;color:#145b4b;cursor:pointer}.g131-inline-help ol{list-style:decimal;padding-left:22px}.g131-inline-help li{margin:8px 0}#g131-help[hidden]{display:none!important}#g131-help{position:fixed;inset:0;z-index:1000;background:#14221bb8;display:flex;align-items:center;justify-content:center;padding:18px;color:#172226}.g131-help-box{background:#fff;border-radius:22px;padding:24px;box-shadow:0 24px 80px #0004;width:min(1080px,100%);max-height:92vh;overflow:auto;font:14px/1.6 system-ui,sans-serif;min-width:0}.g131-help-heading{display:flex;justify-content:space-between;align-items:start;gap:16px}.g131-help-heading h2{font-size:23px;margin:0;font-weight:750}.g131-eyebrow{color:#145b4b;font-size:11px;font-weight:800;letter-spacing:.08em;margin:0 0 5px}.g131-help-box button{font:inherit;border:1px solid #b6c7bc;background:#fff;color:#145b4b;border-radius:9px;padding:8px 11px;cursor:pointer}.g131-search-label{display:block;margin-top:18px;font-size:12px;font-weight:700}#g131-search{display:block;width:100%;max-width:100%;min-width:0;border:1px solid #a8bfb1;border-radius:11px;padding:11px 12px;font:inherit;background:white;color:#172226;box-sizing:border-box}#g131-result-count{font-size:12px;color:#58696e;margin:8px 0}.g131-help-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:20px}#g131-topics{max-height:460px;overflow:auto;border:1px solid #d9e1da;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:7px;align-self:start}#g131-topics button{text-align:left;font-size:12px}#g131-topics button[aria-pressed=true]{background:#e4f0e5;border-color:#145b4b;font-weight:750}#g131-article{min-width:0}#g131-topic-title{font-size:21px;font-weight:750;margin:0 0 12px;color:#145b4b}#g131-steps{list-style:decimal;padding-left:23px}#g131-steps li{margin:12px 0}#g131-note{padding:14px;background:#eef4e7;border-left:4px solid #6f9160;border-radius:8px;font-size:13px;margin:16px 0}#g131-related{display:flex;flex-wrap:wrap;gap:7px}#g131-related button{font-size:12px}.g131-help-footer{font-size:11px;color:#58696e;border-top:1px solid #d9e1da;padding-top:12px;margin:18px 0 0}.g131-help-box :focus-visible,.g131-help-button:focus-visible,#g131-header-help:focus-visible{outline:3px solid #63b69f;outline-offset:3px}#g116-shell.g116-projector .g131-help-button{display:none!important}@media(max-width:650px){#g131-header-help span{display:none}#g131-header-help{padding:8px 10px}#g131-help{padding:10px}.g131-help-box{padding:16px;max-height:94vh}.g131-help-heading h2{font-size:19px}.g131-help-layout{grid-template-columns:minmax(0,1fr)}#g131-topics{max-height:150px}#g131-topic-title{font-size:19px}}@media print{#g131-help,#g131-header-help,.g131-help-button,.g131-inline-help{display:none!important}}
 </style><style>#g132-tour[hidden],#g132-ring[hidden]{display:none!important}#g132-tour{position:fixed;inset:0;z-index:1200;font-family:system-ui,sans-serif}#g132-shield{position:absolute;inset:0;background:#14251c55}#g132-ring{position:fixed;border:4px solid #facc15;border-radius:8px;pointer-events:none;box-sizing:border-box}#g132-card{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 24px));max-height:45vh;overflow:auto;padding:18px;border-radius:16px;background:white;color:#172b22;box-shadow:0 6px 30px #0005}#g132-card h2{font-size:20px;margin:5px 0}#g132-card p{margin:8px 0}#g132-card button,#g132-help-actions button{padding:9px 12px;border:1px solid #a9c5b5;border-radius:8px;background:#edf7f1;color:#14532d;margin:4px;cursor:pointer}#g132-card button:disabled{opacity:.45;cursor:default}#g132-card button:focus-visible,#g132-help-actions button:focus-visible{outline:3px solid #2563eb}#g132-tour-message{font-weight:600}@media print{#g132-tour{display:none!important}}</style><style id="g133-visual-styles">/* A single legible system type family, available without a font download. */
 :root{--g133-font:"Segoe UI Variable Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--g133-heading:"Segoe UI Variable Display","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
@@ -601,6 +722,12 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
         <section id="interactive-classroom-view" class="view">
   <div id="g116-shell" class="g116-shell">
     <div class="g116-heading"><div><p class="g116-eyebrow">G305 · Herramientas de clase</p><h2 class="serif">Aula interactiva</h2><p>Organiza la sesión, distribuye la participación y registra cómo cierra el aprendizaje.</p></div><button id="g116-projection" class="g116-btn secondary" type="button" aria-pressed="false" onclick="g116ToggleProjector()">Modo proyección</button></div>
+    <nav class="classroom-shortcuts" aria-label="Herramientas del aula" onclick="g116JumpToTool(event)">
+      <a href="#aula-ruleta">Ruleta</a>
+      <a href="#aula-temporizador">Temporizador</a>
+      <a href="#aula-equipos">Equipos</a>
+      <a href="#aula-cierre" class="g116-no-project">Semáforo de comprensión</a>
+    </nav>
     <div class="g116-card g116-context">
       <label>Grupo<select id="g116-group" data-g116-write onchange="g116ContextChanged()"><option value="">Selecciona un grupo</option></select></label>
       <label>Fecha de la sesión<input id="g116-date" data-g116-write type="date" onchange="g116ContextChanged()"></label>
@@ -614,7 +741,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
       <p class="g116-muted">Al activar el filtro se excluyen F, FJ y SA de la fecha seleccionada. La selección solo afecta esta sesión del Aula y no cambia la asistencia.</p><div id="g116-roster" class="g116-roster"></div>
     </details>
     <div class="g116-grid">
-      <article class="g116-card"><p class="g116-eyebrow">Participación distribuida</p><h3 class="serif">Ruleta sin repetición</h3><p id="g116-round-info" class="g116-muted"></p>
+      <article class="g116-card"><p class="g116-eyebrow">Participación distribuida</p><h3 id="aula-ruleta" class="serif" tabindex="-1">Ruleta sin repetición</h3><p id="g116-round-info" class="g116-muted"></p>
 
         <details class="g116-wheel-customize g116-no-project">
           <summary class="cursor-pointer font-semibold">Personalizar ruleta</summary>
@@ -654,14 +781,14 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
           <p id="g116-wheel-remaining-empty" class="g116-muted mt-2" hidden></p>
         </details>
       </article>
-      <article class="g116-card"><p class="g116-eyebrow">Ritmo de la sesión</p><h3 class="serif">Temporizador por fases</h3><p id="g116-timer-context" class="font-semibold"></p><p id="g116-timer-phase" class="g116-muted" aria-live="polite">Prepara una sesión</p><div id="g116-timer-display" class="g116-clock" role="timer" aria-live="off">—:—</div><progress id="g116-timer-progress" class="block w-full mb-4" aria-label="Avance de la fase" max="1" value="0" hidden></progress>
+      <article class="g116-card"><p class="g116-eyebrow">Ritmo de la sesión</p><h3 id="aula-temporizador" class="serif" tabindex="-1">Temporizador por fases</h3><p id="g116-timer-context" class="font-semibold"></p><p id="g116-timer-phase" class="g116-muted" aria-live="polite">Prepara una sesión</p><div id="g116-timer-display" class="g116-clock" role="timer" aria-live="off">—:—</div><progress id="g116-timer-progress" class="block w-full mb-4" aria-label="Avance de la fase" max="1" value="0" hidden></progress>
         <div class="g116-actions g116-no-project"><label>Sesión<select id="g116-timer-preset" data-g116-write onchange="g116TimerTick()"><option value="50">50 min · Inicio 10 / Desarrollo 30 / Cierre 10</option><option value="90">90 min · Inicio 10 / Desarrollo 65 / Cierre 15</option><option value="custom">Duración libre</option></select></label><label>Minutos libres<input id="g116-timer-minutes" data-g116-write type="number" min="1" max="180" value="10"></label><button id="g116-timer-prepare" data-g116-write type="button" class="g116-btn secondary" onclick="g116ConfigureTimer()">Preparar</button></div>
         <div class="g116-actions"><button id="g116-timer-toggle" data-g116-write type="button" class="g116-btn" onclick="g116ToggleTimer()">Iniciar / continuar</button><button id="g116-timer-next" data-g116-write type="button" class="g116-btn secondary" onclick="g116NextTimer()">Siguiente fase</button><button id="g116-timer-reset" data-g116-write type="button" class="g116-btn secondary" onclick="g116ResetTimer()">Reiniciar</button></div><p class="g116-muted">Cada grupo y fecha tiene su propio reloj. La cuenta regresiva continúa si cambias de grupo. Pulsa «Siguiente fase» para preparar la siguiente.</p>
       </article>
     </div>
     <article class="g116-card">
       <div class="g116-heading">
-        <div><p class="g116-eyebrow">Trabajo colaborativo</p><h3 class="serif">Equipos y roles</h3>
+        <div><p class="g116-eyebrow">Trabajo colaborativo</p><h3 id="aula-equipos" class="serif" tabindex="-1">Equipos y roles</h3>
           <p class="g116-muted">Organiza equipos equilibrados y elige el rol de cada integrante.</p></div>
         <div class="g116-actions g116-no-project">
           <label>Organizar por<select id="g116-team-mode"><option value="size">Alumnos por equipo</option><option value="count">Número de equipos</option></select></label>
@@ -678,9 +805,13 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25
           </div>
         </div>
       </div>
+      <div class="g116-no-project">
+        <button id="g116-team-edit" type="button" class="g116-btn secondary mb-3" aria-pressed="false"
+          aria-controls="g116-teams" onclick="g116SetTeamEditing(this.getAttribute('aria-pressed') !== 'true')" hidden>Editar equipos y roles</button>
+      </div>
       <div id="g116-teams" class="g116-teams"></div>
     </article>
-    <article class="g116-card g116-no-project"><p class="g116-eyebrow">Cierre formativo</p><h3 class="serif">Semáforo de comprensión</h3><p class="g116-muted">Registra la respuesta del alumno al finalizar la sesión. Es una evidencia de seguimiento y no una calificación automática.</p><p id="g116-exit-summary" class="g116-notice"></p><div class="g116-table-wrap"><table class="g116-table"><thead><tr><th>Alumno</th><th>Respuesta del cierre</th></tr></thead><tbody id="g116-exit-rows"></tbody></table></div></article>
+    <article class="g116-card g116-no-project"><p class="g116-eyebrow">Cierre formativo</p><h3 id="aula-cierre" class="serif" tabindex="-1">Semáforo de comprensión</h3><p class="g116-muted">Registra la respuesta del alumno al finalizar la sesión. Es una evidencia de seguimiento y no una calificación automática.</p><p id="g116-exit-summary" class="g116-notice"></p><div class="g116-table-wrap"><table class="g116-table"><thead><tr><th>Alumno</th><th>Respuesta del cierre</th></tr></thead><tbody id="g116-exit-rows"></tbody></table></div></article>
 
     <div class="g116-grid g509-dynamics">
       <article class="g116-card">
@@ -21368,6 +21499,21 @@ async function g116SaveTeams() {
     g116TeamDrafts.delete(key);
   });
 }
+function g116JumpToTool(event) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const link = event.target.closest('a[href^="#"]');
+  const heading = link && document.getElementById(link.hash.slice(1));
+  if (!heading) return;
+  event.preventDefault();
+  heading.focus({preventScroll:true});
+  heading.scrollIntoView({block:'start'});
+}
+
+function g116SetTeamEditing(editing) {
+  g116El('teams').toggleAttribute('data-editing',editing);
+  g116El('team-edit').setAttribute('aria-pressed',String(editing));
+}
+
 function g116RenderTeams() {
   const context = g116Context(), {groupId} = context;
   const draft = g116TeamDrafts.get(g116TeamDraftKey(context));
@@ -21378,6 +21524,13 @@ function g116RenderTeams() {
   g116El('team-draft-actions').hidden = !draft;
   g116El('team-save').disabled = !draft || outdated || g116Busy;
   g116El('team-preview').textContent = draft ? 'Volver a mezclar' : 'Previsualizar equipos';
+  const editButton = g116El('team-edit');
+  const contextKey = g116TeamDraftKey(context);
+  if (body.dataset.editContext !== contextKey || !distribution) g116SetTeamEditing(false);
+  body.dataset.editContext = contextKey;
+  editButton.hidden = !distribution?.items.length;
+  const activeSelect = document.activeElement?.matches('#g116-teams .g506-member-controls select')
+    ? document.activeElement : null;
   if (!distribution) {
     g116El('team-summary').textContent = 'Selecciona participantes y genera una propuesta.';
     body.innerHTML = '';
@@ -21400,24 +21553,34 @@ function g116RenderTeams() {
       const assignedRole = g116AssignedRole(distribution,id);
       const shownRole = assignedRole || g116Roles[index%g116Roles.length];
       const roleOptions = ["",...g116Roles,"Sin rol"].map(role=>`<option value="${escapeHTML(role)}" ${role===assignedRole?"selected":""}>${escapeHTML(role || "Automático")}</option>`).join("");
-      return `<li class="g506-member"><span>${label}<small>${escapeHTML(shownRole)}</small></span>
+      return `<li class="g506-member"><div><span class="class-team-name">${label}</span><small class="class-team-role">${escapeHTML(shownRole)}</small></div>
         <div class="g506-member-controls g116-no-project">
-        <label><span>Rol</span><select data-g116-write data-student-id="${escapeHTML(id)}" aria-label="Rol de ${label}" onchange="g116ChangeTeamRole(this)">${roleOptions}</select></label>
+        <label><span>Rol</span><select name="role" data-g116-write data-student-id="${escapeHTML(id)}" aria-label="Rol de ${label}" onchange="g116ChangeTeamRole(this)">${roleOptions}</select></label>
         <label><span>Mover</span><span class="g116-sr"> a ${label}</span>
-        <select data-g116-write data-student-id="${escapeHTML(id)}" onchange="g116MoveMember(this.dataset.studentId,this.value)">${options}</select></label></div></li>`;
+        <select name="destination" data-g116-write data-student-id="${escapeHTML(id)}" onchange="g116MoveMember(this.dataset.studentId,this.value)">${options}</select></label></div></li>`;
     }).join('');
     const participation = draft ? '' : `<button type="button" data-g116-write data-team-id="${escapeHTML(team.id)}"
       class="g116-btn secondary g116-no-project" onclick="g117OpenTeamParticipation(this.dataset.teamId)">Registrar participación</button>`;
-    const rename = `<details class="g116-no-project my-2">
+    const rename = `<details class="class-team-rename g116-no-project my-2">
       <summary class="cursor-pointer text-sm font-semibold">Cambiar nombre</summary>
       <form class="g116-actions" data-team-id="${escapeHTML(team.id)}" data-team-name="${escapeHTML(team.name)}" onsubmit="g116RenameTeam(event)">
         <label>Nombre del equipo<input data-g116-write name="teamName" type="text" value="${escapeHTML(team.name)}" required maxlength="60"></label>
         <button data-g116-write type="submit" class="g116-btn secondary">${draft?'Aplicar nombre':'Guardar nombre'}</button>
       </form>
     </details>`;
-    return `<article class="g116-team"><h4>${escapeHTML(team.name)} <small>(${team.members.length})</small></h4>
-      ${rename}${participation}<ul>${members}</ul></article>`;
+    const memberCount = team.members.length;
+    return `<article class="g116-team">
+      <div class="class-team-header"><h4>${escapeHTML(team.name)}</h4>
+        <span class="class-team-count">${memberCount} ${memberCount===1 ? "integrante" : "integrantes"}</span></div>
+      <div class="class-team-body">${rename}${members ? `<ul>${members}</ul>` : '<p class="g116-muted">Sin integrantes</p>'}
+        ${participation ? `<div class="class-team-footer">${participation}</div>` : ""}</div>
+    </article>`;
   }).join('');
+  if (activeSelect && body.hasAttribute('data-editing')) {
+    const restored = Array.from(body.querySelectorAll('select[data-student-id]')).find(control =>
+      control.name === activeSelect.name && control.dataset.studentId === activeSelect.dataset.studentId);
+    restored?.focus({preventScroll:true});
+  }
   const available = new Set(g116Roster(groupId).map(student=>student.student_id));
   if (distribution.participantIds.some(id=>!available.has(id))) {
     body.insertAdjacentHTML('afterbegin','<p class="g116-error">La lista de alumnos cambió. Revisa los integrantes antes de utilizar los equipos.</p>');
